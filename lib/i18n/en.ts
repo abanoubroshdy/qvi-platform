@@ -145,8 +145,10 @@ export const en = {
       "Required: share anonymized performance metadata to improve oriental models during the free trial",
     trialConsentAudio:
       "Required: share short audio clips to improve oriental pitch/voice models during the free trial",
+    trialConsentChat:
+      "Required: share your conversations with the Neyora assistant (your messages, the assistant's replies, and usage signals such as undoing or editing an assistant action) to improve the assistant and oriental models during the free trial",
     trialConsentRequiredHint:
-      "Check both boxes above to enable your free trial. Full paid licenses do not require this program.",
+      "Turn on all three options above to start the free trial. Full paid licenses are not part of this program.",
     trialActivateBusy: "Activating trial…",
     trialActivateFailed: "Could not start the trial. Try again.",
     licensesLastSeen: "Last seen",
@@ -2074,7 +2076,7 @@ export const en = {
     title: "Privacy Policy - QVI",
     updated: "27 November 2026",
     effectiveDateLabel: "Effective date",
-    effectiveDate: "27 November 2026",
+    effectiveDate: "5 December 2026",
     privacyEmail: "privacy@getqvi.com",
     comingSoon: "Content will be updated soon.",
     introTitle: "1. About QVI",
@@ -2196,16 +2198,18 @@ export const en = {
     qv1AppContact: "Privacy questions about the desktop app:",
     neyoraBetaTrainingTitle: "14. Neyora beta training data (desktop)",
     neyoraBetaTrainingLead:
-      "Neyora Pro free trials require agreeing to share performance metadata and short audio clips that help improve oriental models. Full paid Neyora licenses do not require this program. When you start a free trial on getqvi.com, we record both consents on your profile (version 2026-11-27-beta) with a timestamp. In the desktop app, uploads remain tied to your QVI account and license email.",
+      "Neyora Pro free trials require agreeing to three types of sharing that help improve oriental models: performance data, short audio clips, and your conversations with the Neyora assistant in the app. Full paid licenses are not part of this program. When you start a free trial on getqvi.com or in the app, we record all three consents on your profile (version 2026-12-05-beta) with a timestamp.",
     neyoraBetaTraining: [
-      "Free trial (web activation): both consents are required — (1) lightweight metadata and correction signals for language, composition, and performance models (lm, composer, performer) with no raw audio; (2) short audio clips and corrections for pitch/voice models (rmvpe).",
-      "Full paid license: no training-data contribution requirement is imposed at purchase.",
-      "Data sent under this program is uploaded only after you grant the matching consent in the app or at trial activation, and is stored on QVI infrastructure (Supabase records and Cloudflare R2 object storage), not in your browser.",
-      "We link submissions to your user id and account email for quality review, abuse prevention, and future contributor rewards or credits if we launch a rewards program.",
-      "You can revoke consent at any time from the desktop app settings; revocation stops new uploads. To request deletion of data you already submitted, email the privacy address below.",
+      "Free trial: all three consents are required. (1) Lightweight metadata and correction signals for language, composition, and performance models (lm, composer, performer) with no raw audio. (2) Short audio clips and corrections for pitch/voice models (rmvpe). (3) Your conversations with the Neyora assistant: the text of your messages and the assistant's replies, usage signals such as undoing or editing an assistant action, and technical session data (app and model version). Chat data does not include audio, MIDI, or project files.",
+      "Full paid license: no training-data sharing requirement is imposed at purchase, and conversations are not uploaded unless you enable that yourself in the app settings.",
+      "We do not upload any data under this program until you grant the matching consent, and it is stored on QVI infrastructure (Supabase records and Cloudflare R2 object storage), not in your browser.",
+      "Conversations are stored under a pseudonymous (hashed) identifier instead of your email or name, and we ask you not to type personal or sensitive data into the chat. Other data is linked to your user id and account email for quality review, abuse prevention, and any future rewards program.",
+      "Chat retention: up to 18 months from the upload date, then automatic deletion.",
+      "You can withdraw any consent at any time from the app settings; withdrawal stops new uploads immediately. Withdrawing a mandatory consent during the trial ends the free trial, while you can still purchase a full license that does not require sharing.",
+      "You can request deletion of what you uploaded from the app or by emailing the privacy address below; we complete deletion within 30 days.",
     ],
     neyoraBetaTrainingRevoke:
-      "Revoking training consent does not delete your QVI account or paid license. Deletion requests are handled manually until a self-serve flow is added.",
+      "Revoking training consent does not delete your QVI account or paid license. Deletion requests are completed within 30 days of receipt.",
     contactTitle: "15. Contact us",
     contact:
       "For privacy requests (access, correction, deletion, or withdrawing marketing consent), email",

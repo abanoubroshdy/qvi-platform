@@ -153,6 +153,11 @@ export type SignLicenseTokenInput = {
   expiresAt: Date | null;
   /** JWT validity; defaults to license expiry or +30 days. */
   tokenExpiresAt?: Date;
+  /**
+   * Free trial license. Emitted as the `trial: true` claim: trials share the paid entitlement list,
+   * so the desktop app needs this claim to apply the trial chat-data terms (Neyora chat_turn.v1).
+   */
+  trial?: boolean;
 };
 
 function resolveTokenExp(input: SignLicenseTokenInput): number {
@@ -178,6 +183,7 @@ export async function signLicenseToken(
     device: input.deviceFingerprintHash,
     status: input.status,
     maxDevices: input.maxDevices,
+    ...(input.trial ? { trial: true } : {}),
     exp: resolveTokenExp(input),
   };
 

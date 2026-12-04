@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/neyora-telemetry-purge",
+      "schedule": "0 3 * * *"
+    }
+  ]
+}

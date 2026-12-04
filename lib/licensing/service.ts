@@ -175,6 +175,7 @@ async function buildSuccessToken(
       status,
       maxDevices: license.max_devices,
       expiresAt,
+      trial: license.is_trial === true,
     },
     privateKey,
   );

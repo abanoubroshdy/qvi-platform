@@ -57,7 +57,7 @@ export async function POST(request: Request) {
 
   const { data: profile, error: profileError } = await client
     .from("profiles")
-    .select("training_metadata_consent, training_audio_consent")
+    .select("training_metadata_consent, training_audio_consent, chat_data_consent")
     .eq("id", principal.userId)
     .maybeSingle();
 

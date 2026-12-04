@@ -65,6 +65,8 @@ export type LicenseRow = {
   max_devices: number;
   starts_at: string;
   expires_at: string | null;
+  /** Free trial license (0015_neyora_free_trial.sql). */
+  is_trial?: boolean;
 };
 
 export type LicenseProductRow = {

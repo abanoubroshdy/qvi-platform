@@ -1,4 +1,4 @@
-import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { r2Endpoint, resolveR2DownloadConfig } from "@/lib/qv1-download";
 import { resolveR2TelemetryConfig, r2Endpoint as telemetryR2Endpoint } from "@/lib/neyora/telemetry/r2-config";
@@ -70,6 +70,31 @@ export async function presignR2PutUrl(
     expiresIn: expiresInSeconds,
     unhoistableHeaders: new Set(["content-length"]),
   });
+}
+
+export async function deleteR2TelemetryObject(
+  objectKey: string,
+  env: Record<string, string | undefined> = process.env as Record<string, string | undefined>,
+): Promise<boolean> {
+  const config = resolveR2TelemetryConfig(env);
+  if (!config) return false;
+
+  const client = new S3Client({
+    region: "auto",
+    endpoint: telemetryR2Endpoint(config.accountId),
+    credentials: {
+      accessKeyId: config.accessKeyId,
+      secretAccessKey: config.secretAccessKey,
+    },
+  });
+
+  await client.send(
+    new DeleteObjectCommand({
+      Bucket: config.bucket,
+      Key: objectKey,
+    }),
+  );
+  return true;
 }
 
 export function artifactDownloadFilename(storagePath: string): string {

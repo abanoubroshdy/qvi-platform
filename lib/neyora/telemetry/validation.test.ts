@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildChatConsentPatch,
   buildConsentPatch,
   hasConsentForModel,
   validateTrainingUploadRequest,
@@ -68,6 +69,11 @@ describe("hasConsentForModel", () => {
     expect(hasConsentForModel(baseProfile, "lm")).toBe(false);
   });
 
+  it("accepts chat_data_consent for lm uploads", () => {
+    expect(hasConsentForModel({ ...baseProfile, chat_data_consent: true }, "lm")).toBe(true);
+    expect(hasConsentForModel({ ...baseProfile, chat_data_consent: false }, "lm")).toBe(false);
+  });
+
   it("requires audio consent for rmvpe", () => {
     expect(hasConsentForModel({ ...baseProfile, training_audio_consent: true }, "rmvpe")).toBe(true);
     expect(hasConsentForModel({ ...baseProfile, training_metadata_consent: true }, "rmvpe")).toBe(false);
@@ -95,6 +101,27 @@ describe("buildConsentPatch", () => {
     expect(patch.training_metadata_consent).toBe(false);
     expect(patch.training_consent_version).toBeNull();
     expect(patch.training_consented_at).toBeNull();
+  });
+});
+
+describe("buildChatConsentPatch", () => {
+  it("rejects non-boolean chat_data_consent", () => {
+    expect(buildChatConsentPatch({ chat_data_consent: "yes" }).ok).toBe(false);
+  });
+
+  it("sets chat fields when chat_data_consent is true", () => {
+    const result = buildChatConsentPatch({
+      chat_data_consent: true,
+      license_mode: "trial",
+      chat_terms_version: "2026-12-05-beta",
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.patch.chat_data_consent).toBe(true);
+      expect(result.patch.chat_license_mode).toBe("trial");
+      expect(result.patch.chat_terms_version).toBe("2026-12-05-beta");
+      expect(result.patch.chat_consent_updated_at).toBeTruthy();
+    }
   });
 });
 

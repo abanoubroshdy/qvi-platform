@@ -82,14 +82,54 @@ export type ProfileTrainingConsent = {
   training_consent_version: string | null;
   training_consented_at: string | null;
   training_consent_updated_at: string | null;
+  /** Agent-chat sharing (0018): mandatory on trial after accepting the trial terms, opt-in on full licenses. */
+  chat_data_consent?: boolean | null;
 };
 
 export function hasConsentForModel(
-  profile: Pick<ProfileTrainingConsent, "training_metadata_consent" | "training_audio_consent">,
+  profile: Pick<ProfileTrainingConsent, "training_metadata_consent" | "training_audio_consent"> &
+    Partial<Pick<ProfileTrainingConsent, "chat_data_consent">>,
   modelTarget: NeyoraModelTarget,
 ): boolean {
   if (modelRequiresAudioConsent(modelTarget)) return profile.training_audio_consent === true;
+  if (modelTarget === "lm" && profile.chat_data_consent === true) return true;
   return profile.training_metadata_consent === true;
+}
+
+export type ChatConsentInput = {
+  chat_data_consent?: unknown;
+  license_mode?: unknown;
+  trial_terms_version?: unknown;
+  trial_terms_accepted_at?: unknown;
+  chat_terms_version?: unknown;
+};
+
+/** Validates the optional chat-consent fields the desktop app sends with POST /consent. */
+export function buildChatConsentPatch(
+  input: ChatConsentInput,
+): { ok: true; patch: Record<string, unknown> } | { ok: false; error: string } {
+  const patch: Record<string, unknown> = {};
+  if (input.chat_data_consent !== undefined) {
+    if (typeof input.chat_data_consent !== "boolean") return { ok: false, error: "chat_data_consent must be a boolean." };
+    patch.chat_data_consent = input.chat_data_consent;
+    patch.chat_consent_updated_at = new Date().toISOString();
+  }
+  if (input.license_mode !== undefined) {
+    if (input.license_mode !== "trial" && input.license_mode !== "full") return { ok: false, error: "license_mode must be trial|full." };
+    patch.chat_license_mode = input.license_mode;
+  }
+  for (const key of ["trial_terms_version", "chat_terms_version"] as const) {
+    const v = input[key];
+    if (v === undefined || v === null) continue;
+    if (typeof v !== "string" || v.length > 64) return { ok: false, error: `${key} must be a short string.` };
+    patch[key] = v;
+  }
+  if (input.trial_terms_accepted_at !== undefined && input.trial_terms_accepted_at !== null) {
+    const t = typeof input.trial_terms_accepted_at === "string" ? Date.parse(input.trial_terms_accepted_at) : NaN;
+    if (!Number.isFinite(t)) return { ok: false, error: "trial_terms_accepted_at must be an ISO timestamp." };
+    patch.trial_terms_accepted_at = new Date(t).toISOString();
+  }
+  return { ok: true, patch };
 }
 
 export type ConsentUpdateInput = {
