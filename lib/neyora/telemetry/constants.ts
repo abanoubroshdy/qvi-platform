@@ -19,6 +19,16 @@ export const AUDIO_CONTENT_TYPES = ["audio/ogg", "audio/flac"] as const;
 
 export const TELEMETRY_PRESIGN_SECONDS = 10 * 60;
 
+/** Agent-chat data (chat_turn.v1, gzip JSONL batches under model_target "lm"). */
+export const NEYORA_CHAT_TERMS_VERSION = "2026-11-28-chat-v1";
+export const NEYORA_TRIAL_TERMS_VERSION = "2026-11-28";
+/** Raw chat batches are deleted after 18 months (R2 lifecycle rule on the lm/ prefix + this constant for jobs). */
+export const NEYORA_CHAT_RETENTION_DAYS = 548;
+/** Erasure requests must be completed within this many days (GDPR art. 12(3): one month). */
+export const NEYORA_ERASURE_SLA_DAYS = 30;
+/** Max delete requests per user per UTC day. */
+export const TELEMETRY_DAILY_DELETE_QUOTA = 5;
+
 /** Max upload-url requests per user per UTC day. */
 export const TELEMETRY_DAILY_UPLOAD_QUOTA = 100;
 

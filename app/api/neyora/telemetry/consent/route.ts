@@ -2,7 +2,12 @@ import { createServiceSupabaseClient } from "@/lib/supabase/service";
 import { checkLicenseRateLimit, rateLimitKey } from "@/lib/licensing/rate-limit";
 import { clientIp, jsonResponse } from "@/lib/licensing/http";
 import { resolveNeyoraTelemetryPrincipal } from "@/lib/neyora/telemetry/auth";
-import { buildConsentPatch, type ProfileTrainingConsent } from "@/lib/neyora/telemetry/validation";
+import {
+  buildChatConsentPatch,
+  buildConsentPatch,
+  type ChatConsentInput,
+  type ProfileTrainingConsent,
+} from "@/lib/neyora/telemetry/validation";
 import { toConsentResponse } from "@/lib/neyora/telemetry/consent-response";
 import { NEYORA_TRAINING_CONSENT_VERSION } from "@/lib/neyora/telemetry/constants";
 
@@ -40,7 +45,7 @@ export async function GET(request: Request) {
   return jsonResponse(toConsentResponse((data as ProfileTrainingConsent | null) ?? null), 200);
 }
 
-type ConsentPostBody = {
+type ConsentPostBody = ChatConsentInput & {
   training_metadata_consent?: boolean;
   training_audio_consent?: boolean;
   training_consent_version?: string;
@@ -72,7 +77,8 @@ export async function POST(request: Request) {
   if (
     body.training_metadata_consent === undefined &&
     body.training_audio_consent === undefined &&
-    body.training_consent_version === undefined
+    body.training_consent_version === undefined &&
+    body.chat_data_consent === undefined
   ) {
     return jsonResponse({ error: "No consent fields to update.", errorCode: "invalid_request" }, 400);
   }
@@ -82,6 +88,11 @@ export async function POST(request: Request) {
     (body.training_audio_consent !== undefined && typeof body.training_audio_consent !== "boolean")
   ) {
     return jsonResponse({ error: "Consent flags must be booleans.", errorCode: "invalid_request" }, 400);
+  }
+
+  const chat = buildChatConsentPatch(body);
+  if (!chat.ok) {
+    return jsonResponse({ error: chat.error, errorCode: "invalid_request" }, 400);
   }
 
   const { data: current, error: readError } = await client
@@ -101,7 +112,7 @@ export async function POST(request: Request) {
 
   const { data: updated, error: updateError } = await client
     .from("profiles")
-    .update(patch)
+    .update({ ...patch, ...chat.patch })
     .eq("id", principal.userId)
     .select(CONSENT_COLUMNS)
     .single();
