@@ -38,10 +38,11 @@ export function TrialActivatePanel({
   const [error, setError] = useState<string | null>(null);
   const [metaConsent, setMetaConsent] = useState(false);
   const [audioConsent, setAudioConsent] = useState(false);
+  const [chatConsent, setChatConsent] = useState(false);
   const [licenseKey, setLicenseKey] = useState<string | null>(null);
   const [showConsentHint, setShowConsentHint] = useState(false);
 
-  const consentComplete = isTrialTrainingConsentComplete(metaConsent, audioConsent);
+  const consentComplete = isTrialTrainingConsentComplete(metaConsent, audioConsent, chatConsent);
   const trialStartBlocked = showConsent && isLoggedIn && !consentComplete;
 
   async function activate() {
@@ -66,6 +67,7 @@ export function TrialActivatePanel({
           locale,
           training_metadata_consent: metaConsent,
           training_audio_consent: audioConsent,
+          chat_data_consent: chatConsent,
         }),
       });
       const body = (await response.json()) as {
@@ -130,7 +132,7 @@ export function TrialActivatePanel({
               checked={metaConsent}
               onChange={(e) => {
                 setMetaConsent(e.target.checked);
-                if (e.target.checked && audioConsent) setShowConsentHint(false);
+                if (e.target.checked && audioConsent && chatConsent) setShowConsentHint(false);
               }}
             />
             {auth.trialConsentMeta}
@@ -148,10 +150,28 @@ export function TrialActivatePanel({
               checked={audioConsent}
               onChange={(e) => {
                 setAudioConsent(e.target.checked);
-                if (e.target.checked && metaConsent) setShowConsentHint(false);
+                if (e.target.checked && metaConsent && chatConsent) setShowConsentHint(false);
               }}
             />
             {auth.trialConsentAudio}
+          </label>
+          <label className="flex items-center gap-2 text-slate-800 dark:text-[#F3F4F6]">
+            <input
+              type="checkbox"
+              required
+              className={cn(
+                "h-4 w-4 rounded",
+                neyoraTheme
+                  ? "border-slate-300 bg-white dark:border-[#4A4037] dark:bg-[#1C1814]"
+                  : "border-input",
+              )}
+              checked={chatConsent}
+              onChange={(e) => {
+                setChatConsent(e.target.checked);
+                if (e.target.checked && metaConsent && audioConsent) setShowConsentHint(false);
+              }}
+            />
+            {auth.trialConsentChat}
           </label>
           {showConsentHint || (!consentComplete && isLoggedIn) ? (
             <p

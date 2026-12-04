@@ -28,6 +28,7 @@ export async function POST(request: Request) {
     locale?: string;
     training_metadata_consent?: boolean;
     training_audio_consent?: boolean;
+    chat_data_consent?: boolean;
   } = {};
   try {
     body = await request.json();
@@ -48,6 +49,7 @@ export async function POST(request: Request) {
     locale,
     trainingMetadataConsent: body.training_metadata_consent,
     trainingAudioConsent: body.training_audio_consent,
+    chatDataConsent: body.chat_data_consent,
   });
 
   if (!result.ok) {

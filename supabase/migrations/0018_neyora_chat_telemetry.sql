@@ -56,3 +56,8 @@ select distinct account_id_hash, install_id, user_id
 from public.neyora_telemetry_deletion_requests;
 
 grant select on public.neyora_training_exclusions to service_role;
+
+alter view public.neyora_training_exclusions set (security_invoker = true);
+revoke all on public.neyora_training_exclusions from anon, authenticated;
+
+revoke all on public.neyora_telemetry_deletion_requests from anon, authenticated;

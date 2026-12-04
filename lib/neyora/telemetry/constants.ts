@@ -1,4 +1,4 @@
-export const NEYORA_TRAINING_CONSENT_VERSION = "2026-11-27-beta";
+export const NEYORA_TRAINING_CONSENT_VERSION = "2026-12-05-beta";
 
 export const NEYORA_MODEL_TARGETS = ["lm", "composer", "performer", "rmvpe"] as const;
 export type NeyoraModelTarget = (typeof NEYORA_MODEL_TARGETS)[number];
@@ -20,8 +20,10 @@ export const AUDIO_CONTENT_TYPES = ["audio/ogg", "audio/flac"] as const;
 export const TELEMETRY_PRESIGN_SECONDS = 10 * 60;
 
 /** Agent-chat data (chat_turn.v1, gzip JSONL batches under model_target "lm"). */
-export const NEYORA_CHAT_TERMS_VERSION = "2026-11-28-chat-v1";
-export const NEYORA_TRIAL_TERMS_VERSION = "2026-11-28";
+export const NEYORA_CHAT_TERMS_VERSION = "2026-12-05-beta";
+export const NEYORA_TRIAL_TERMS_VERSION = "2026-12-05-beta";
+/** Max erasure jobs processed per cron invocation. */
+export const NEYORA_ERASURE_CRON_BATCH_REQUESTS = 25;
 /** Raw chat batches are deleted after 18 months (R2 lifecycle rule on the lm/ prefix + this constant for jobs). */
 export const NEYORA_CHAT_RETENTION_DAYS = 548;
 /** Erasure requests must be completed within this many days (GDPR art. 12(3): one month). */

@@ -22,6 +22,7 @@ export type IssueTrialInput = {
   locale?: Locale;
   trainingMetadataConsent?: boolean;
   trainingAudioConsent?: boolean;
+  chatDataConsent?: boolean;
 };
 
 export type IssueTrialResult =
@@ -49,6 +50,7 @@ export async function issueProductTrial(
   const consent = validateTrialTrainingConsent(
     input.trainingMetadataConsent,
     input.trainingAudioConsent,
+    input.chatDataConsent,
   );
   if (!consent.ok) {
     return {
@@ -98,6 +100,12 @@ export async function issueProductTrial(
       training_metadata_consent: true,
       training_audio_consent: true,
       training_consent_at: consentedAt,
+      chat_data_consent: true,
+      chat_consent_updated_at: consentedAt,
+      chat_license_mode: "trial",
+      chat_terms_version: TRIAL_TRAINING_CONSENT_VERSION,
+      trial_terms_version: TRIAL_TRAINING_CONSENT_VERSION,
+      trial_terms_accepted_at: consentedAt,
     })
     .eq("id", input.userId);
 
