@@ -55,7 +55,7 @@ export async function checkProductUpdate(
     return { updateAvailable: false, error: "Updates are not available for this license state." };
   }
 
-  const { data: releases } = await client
+  const { data: releases, error } = await client
     .from("license_releases")
     .select("*")
     .eq("product_code", input.productCode)
@@ -63,6 +63,10 @@ export async function checkProductUpdate(
     .eq("is_published", true)
     .order("created_at", { ascending: false })
     .limit(1);
+
+  if (error) {
+    console.error("[releases]", error);
+  }
 
   const latest = releases?.[0];
   if (!latest) {

@@ -12,6 +12,8 @@ import { licenseHasCloudUpdates, resolveVerifiedLicenseBearer } from "@/lib/lice
 import { verifyLicenseToken } from "@/lib/licensing/jwt";
 
 export const dynamic = "force-dynamic";
+export const revalidate = 0;
+export const fetchCache = "force-no-store";
 
 export async function GET(request: Request) {
   const ip = clientIp(request);

@@ -34,7 +34,7 @@ async function fetchLatestPublished(
   productCode: string,
   channel: "stable" | "beta" | "evaluation",
 ): Promise<PublicReleaseMetadata | null> {
-  const { data } = await client
+  const { data, error } = await client
     .from("license_releases")
     .select(PUBLIC_RELEASE_COLUMNS)
     .eq("product_code", productCode)
@@ -44,6 +44,10 @@ async function fetchLatestPublished(
     .limit(1)
     .maybeSingle();
 
+  if (error) {
+    console.error("[releases]", error);
+    return null;
+  }
   if (!data) return null;
   return mapPublicReleaseRow(data as PublicReleaseRow);
 }
