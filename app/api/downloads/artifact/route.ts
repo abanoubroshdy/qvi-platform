@@ -7,6 +7,8 @@ import { artifactDownloadFilename, presignR2GetUrl } from "@/lib/r2-presign";
 import { clientIp } from "@/lib/licensing/http";
 
 export const dynamic = "force-dynamic";
+export const revalidate = 0;
+export const fetchCache = "force-no-store";
 
 async function authorizeDownload(
   request: Request,
@@ -95,7 +97,10 @@ export async function GET(request: Request) {
 
   if (version) query = query.eq("version", version);
 
-  const { data: releases } = await query;
+  const { data: releases, error } = await query;
+  if (error) {
+    console.error("[releases]", error);
+  }
   const release = releases?.[0];
   if (!release) {
     return NextResponse.json({ error: "Release not found." }, { status: 404 });
