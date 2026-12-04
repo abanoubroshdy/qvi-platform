@@ -3,7 +3,6 @@
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import { Download, ShieldCheck } from "lucide-react";
-import { CopyButton } from "@/components/CopyButton";
 import type { PublicReleaseMetadata } from "@/lib/licensing/types";
 import { formatReleaseFileSize } from "@/lib/licensing/public-release";
 import { PRODUCT_CODES } from "@/lib/licensing/products";
@@ -305,16 +304,6 @@ export function NeyoraView() {
                     {page.downloadCard.minOsLabel}: {publicRelease.minOsVersion}
                   </p>
                 ) : null}
-
-                <div className="space-y-2">
-                  <p className={cn("text-xs font-semibold uppercase tracking-wide", neyoraAccent)}>
-                    {page.downloadCard.shaLabel}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 font-mono text-xs dark:border-[#4A4037] dark:bg-[#1C1814]/60" dir="ltr">
-                    <span className="break-all text-slate-800 dark:text-[#E2E8F0]">{publicRelease.sha256}</span>
-                    <CopyButton value={publicRelease.sha256} />
-                  </div>
-                </div>
 
                 {publicRelease.releaseNotes ? (
                   <p className={cn("text-sm leading-7", neyoraMuted)}>{publicRelease.releaseNotes}</p>
