@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { formatAdminDateTime } from "@/lib/admin/format";
 import { cn } from "@/lib/utils";
 
-type TabId = "training" | "consent" | "errors" | "media";
+type TabId = "training" | "consent" | "errors" | "media" | "exports";
 
 type TrainingRow = {
   id: string;
@@ -64,6 +64,31 @@ type MediaRow = {
   created_at: string;
 };
 
+type ExportPackageRow = {
+  id: string;
+  period_label: string;
+  cutoff_from: string;
+  cutoff_to: string;
+  status: string;
+  manifest: {
+    record_counts?: Record<string, number>;
+    parts?: { byte_size: number }[];
+    audio_zip?: { byte_size: number };
+  };
+  created_at: string;
+  downloaded_at: string | null;
+  download_confirmed_at: string | null;
+  expires_at: string;
+  error: string | null;
+};
+
+type ExportDownloadLinks = {
+  manifest: { url: string; filename: string };
+  parts: { url: string; filename: string; byte_size: number; sha256: string }[];
+  audio: { url: string; filename: string } | null;
+  expires_at: string;
+};
+
 type TrainingFilters = {
   status: string;
   modelTarget: string;
@@ -87,8 +112,21 @@ function formatBytes(bytes: number | null): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+function packageTotalBytes(manifest: ExportPackageRow["manifest"]): number {
+  const parts = manifest.parts ?? [];
+  const audio = manifest.audio_zip?.byte_size ?? 0;
+  return parts.reduce((sum, p) => sum + (p.byte_size ?? 0), audio);
+}
+
+function periodMonthLabel(periodLabel: string, localeTag: string): string {
+  const [y, m] = periodLabel.split("-").map(Number);
+  if (!y || !m) return periodLabel;
+  const date = new Date(Date.UTC(y, m - 1, 1));
+  return new Intl.DateTimeFormat(localeTag, { month: "long", year: "numeric", timeZone: "UTC" }).format(date);
+}
+
 export function AdminNeyoraDataView() {
-  const { copy, locale } = useI18n();
+  const { copy, locale, t } = useI18n();
   const nd = copy.adminDashboard.neyoraData;
   const localeTag = locale === "ar" ? "ar" : "en";
 
@@ -120,6 +158,10 @@ export function AdminNeyoraDataView() {
   const [mediaRows, setMediaRows] = useState<MediaRow[]>([]);
   const [mediaUrls, setMediaUrls] = useState<Record<string, string>>({});
   const [mediaLoadingId, setMediaLoadingId] = useState<string | null>(null);
+
+  const [exportRows, setExportRows] = useState<ExportPackageRow[]>([]);
+  const [exportActionId, setExportActionId] = useState<string | null>(null);
+  const [exportLinks, setExportLinks] = useState<Record<string, ExportDownloadLinks>>({});
 
   const limit = 50;
 
@@ -181,6 +223,16 @@ export function AdminNeyoraDataView() {
     setByErrorCode(body.byErrorCode ?? {});
   }, [appliedErrorCode, errorOffset]);
 
+  const loadExports = useCallback(async () => {
+    const response = await fetch("/api/admin/neyora/export-packages?limit=24", {
+      credentials: "include",
+      cache: "no-store",
+    });
+    if (!response.ok) return;
+    const body = (await response.json()) as { packages?: ExportPackageRow[] };
+    setExportRows(body.packages ?? []);
+  }, []);
+
   const loadMedia = useCallback(async () => {
     const response = await fetch("/api/admin/neyora/media?limit=100&offset=0", {
       credentials: "include",
@@ -196,9 +248,10 @@ export function AdminNeyoraDataView() {
     if (tab === "training") await loadTraining();
     else if (tab === "consent") await loadConsent();
     else if (tab === "errors") await loadErrors();
+    else if (tab === "exports") await loadExports();
     else await loadMedia();
     setLoading(false);
-  }, [tab, loadTraining, loadConsent, loadErrors, loadMedia]);
+  }, [tab, loadTraining, loadConsent, loadErrors, loadExports, loadMedia]);
 
   useEffect(() => {
     void refresh();
@@ -214,6 +267,37 @@ export function AdminNeyoraDataView() {
     event.preventDefault();
     setErrorOffset(0);
     setAppliedErrorCode(errorCodeFilter);
+  }
+
+  async function issueExportLinks(id: string) {
+    setExportActionId(id);
+    const response = await fetch(`/api/admin/neyora/export-packages/${id}/download-urls`, {
+      method: "POST",
+      credentials: "include",
+      cache: "no-store",
+    });
+    setExportActionId(null);
+    if (!response.ok) return;
+    const body = (await response.json()) as ExportDownloadLinks;
+    setExportLinks((prev) => ({ ...prev, [id]: body }));
+    void loadExports();
+  }
+
+  async function confirmExportDownload(id: string) {
+    if (!window.confirm(nd.exportConfirmPrompt)) return;
+    setExportActionId(id);
+    await fetch(`/api/admin/neyora/export-packages/${id}/confirm-download`, {
+      method: "POST",
+      credentials: "include",
+      cache: "no-store",
+    });
+    setExportActionId(null);
+    setExportLinks((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+    void loadExports();
   }
 
   async function presignMedia(id: string, kind: "audio" | "midi") {
@@ -238,6 +322,7 @@ export function AdminNeyoraDataView() {
     { id: "consent", label: nd.tabConsent },
     { id: "errors", label: nd.tabErrors },
     { id: "media", label: nd.tabMedia },
+    { id: "exports", label: nd.tabExports },
   ];
 
   return (
@@ -502,6 +587,107 @@ export function AdminNeyoraDataView() {
             onNext={() => setErrorOffset((o) => o + limit)}
             labels={{ prev: copy.adminDashboard.prevPage, next: copy.adminDashboard.nextPage }}
           />
+        </div>
+      ) : null}
+
+      {tab === "exports" ? (
+        <div className="space-y-4">
+          <DataTable
+            headers={[
+              nd.exportPeriod,
+              nd.exportStatus,
+              nd.exportCounts,
+              nd.exportTotalSize,
+              nd.exportDownloaded,
+              nd.exportExpires,
+              "",
+            ]}
+            empty={exportRows.length === 0}
+            emptyLabel={copy.adminDashboard.noData}
+          >
+            {exportRows.map((row) => {
+              const monthLabel = periodMonthLabel(row.period_label, localeTag);
+              const links = exportLinks[row.id];
+              const counts = row.manifest?.record_counts ?? {};
+              const countSummary = Object.entries(counts)
+                .map(([key, value]) => `${key}: ${value}`)
+                .join(", ");
+              return (
+                <tr key={row.id} className="border-t border-border align-top">
+                  <td className="px-3 py-2">
+                    <span className="font-medium">{row.period_label}</span>
+                    <p className="text-xs text-muted-foreground">{monthLabel}</p>
+                  </td>
+                  <td className="px-3 py-2">
+                    {row.status}
+                    {row.status === "building" ? (
+                      <p className="text-xs text-muted-foreground">{nd.exportBuilding}</p>
+                    ) : null}
+                    {row.status === "failed" && row.error ? (
+                      <p className="text-xs text-destructive">{row.error.slice(0, 120)}</p>
+                    ) : null}
+                  </td>
+                  <td className="px-3 py-2 max-w-xs text-xs text-muted-foreground">{countSummary || copy.adminDashboard.emDash}</td>
+                  <td className="px-3 py-2">{formatBytes(packageTotalBytes(row.manifest))}</td>
+                  <td className="px-3 py-2 text-xs">
+                    {row.download_confirmed_at
+                      ? nd.exportConfirmed
+                      : row.downloaded_at
+                        ? formatAdminDateTime(row.downloaded_at, localeTag)
+                        : nd.exportNotYet}
+                  </td>
+                  <td className="px-3 py-2 text-xs">{formatAdminDateTime(row.expires_at, localeTag)}</td>
+                  <td className="px-3 py-2 space-y-2">
+                    {row.status === "ready" ? (
+                      <>
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={exportActionId === row.id}
+                          onClick={() => void issueExportLinks(row.id)}
+                        >
+                          {exportActionId === row.id ? nd.loading : t(nd.downloadMonthData, { month: monthLabel })}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={exportActionId === row.id || !row.downloaded_at}
+                          onClick={() => void confirmExportDownload(row.id)}
+                        >
+                          {nd.exportConfirm}
+                        </Button>
+                        {links ? (
+                          <div className="rounded-lg border border-border bg-muted/30 p-2 text-xs space-y-1">
+                            <p className="font-medium">{nd.exportManifest}</p>
+                            <a className="text-primary underline" href={links.manifest.url}>
+                              {links.manifest.filename}
+                            </a>
+                            {links.parts.map((part) => (
+                              <p key={part.sha256}>
+                                <a className="text-primary underline" href={part.url}>
+                                  {part.filename}
+                                </a>{" "}
+                                ({formatBytes(part.byte_size)})
+                              </p>
+                            ))}
+                            {links.audio ? (
+                              <p>
+                                {nd.exportAudioZip}:{" "}
+                                <a className="text-primary underline" href={links.audio.url}>
+                                  {links.audio.filename}
+                                </a>
+                              </p>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </>
+                    ) : null}
+                  </td>
+                </tr>
+              );
+            })}
+          </DataTable>
         </div>
       ) : null}
 

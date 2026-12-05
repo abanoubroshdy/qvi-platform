@@ -1,22 +1,17 @@
-import { createServiceSupabaseClient } from "@/lib/supabase/service";
-import { jsonResponse } from "@/lib/licensing/http";
+import { authorizeCron } from "@/lib/cron/auth";
 import { NEYORA_ERASURE_CRON_BATCH_REQUESTS } from "@/lib/neyora/telemetry/constants";
+import { advanceExportBuild } from "@/lib/neyora/export/build-export";
+import {
+  purgeConfirmedExportPackages,
+  purgeExpiredExportPackages,
+  purgeRawTelemetry,
+} from "@/lib/neyora/export/purge-raw";
+import { jsonResponse } from "@/lib/licensing/http";
 import { deleteR2TelemetryObject } from "@/lib/r2-presign";
+import { createServiceSupabaseClient } from "@/lib/supabase/service";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
-
-function authorizeCron(request: Request): Response | null {
-  const secret = process.env.CRON_SECRET?.trim();
-  if (!secret) {
-    return jsonResponse({ ok: false, error: "CRON_SECRET is not configured." }, 500);
-  }
-  const auth = request.headers.get("authorization") ?? "";
-  if (auth !== `Bearer ${secret}`) {
-    return jsonResponse({ ok: false, error: "Unauthorized." }, 401);
-  }
-  return null;
-}
 
 type DeletionRequestRow = {
   id: string;
@@ -28,15 +23,9 @@ type SubmissionRow = {
   r2_key: string;
 };
 
-export async function GET(request: Request) {
-  const denied = authorizeCron(request);
-  if (denied) return denied;
-
-  const client = createServiceSupabaseClient();
-  if (!client) {
-    return jsonResponse({ ok: false, error: "Service is not configured." }, 503);
-  }
-
+async function processErasureQueue(
+  client: NonNullable<ReturnType<typeof createServiceSupabaseClient>>,
+) {
   const { data: pending, error: listError } = await client
     .from("neyora_telemetry_deletion_requests")
     .select("id, user_id")
@@ -45,7 +34,7 @@ export async function GET(request: Request) {
     .limit(NEYORA_ERASURE_CRON_BATCH_REQUESTS);
 
   if (listError) {
-    return jsonResponse({ ok: false, error: listError.message }, 500);
+    return { error: listError.message, processed: 0, completed: 0, failed: 0, objects_deleted: 0 };
   }
 
   const requests = (pending ?? []) as DeletionRequestRow[];
@@ -109,11 +98,54 @@ export async function GET(request: Request) {
     }
   }
 
-  return jsonResponse({
-    ok: true,
+  return {
     processed: requests.length,
     completed,
     failed,
     objects_deleted: objectsDeleted,
+  };
+}
+
+export async function GET(request: Request) {
+  const denied = authorizeCron(request);
+  if (denied) return denied;
+
+  const client = createServiceSupabaseClient();
+  if (!client) {
+    return jsonResponse({ ok: false, error: "Service is not configured." }, 503);
+  }
+
+  const erasure = await processErasureQueue(client);
+
+  const { data: building } = await client
+    .from("neyora_export_packages")
+    .select("id")
+    .eq("status", "building")
+    .limit(1)
+    .maybeSingle();
+  let exportResume: { package_id: string; done: boolean } | null = null;
+  if (building?.id) {
+    const step = await advanceExportBuild(client, building.id as string);
+    exportResume = { package_id: building.id as string, done: step.done };
+  }
+
+  const expiredPackages = await purgeExpiredExportPackages(client);
+  const confirmedPackages = await purgeConfirmedExportPackages(client);
+  let rawPurge;
+  try {
+    rawPurge = await purgeRawTelemetry(client);
+  } catch (err) {
+    rawPurge = {
+      error: err instanceof Error ? err.message : "raw purge failed",
+    };
+  }
+
+  return jsonResponse({
+    ok: true,
+    erasure,
+    export_resume: exportResume,
+    export_packages_expired: expiredPackages,
+    export_packages_confirmed: confirmedPackages,
+    raw_purge: rawPurge,
   });
 }

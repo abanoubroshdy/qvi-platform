@@ -1,4 +1,11 @@
-import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import {
+  DeleteObjectCommand,
+  DeleteObjectsCommand,
+  GetObjectCommand,
+  ListObjectsV2Command,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { r2Endpoint, resolveR2DownloadConfig } from "@/lib/qv1-download";
 import { resolveR2TelemetryConfig, r2Endpoint as telemetryR2Endpoint } from "@/lib/neyora/telemetry/r2-config";
@@ -103,13 +110,11 @@ export async function presignR2PutUrl(
   });
 }
 
-export async function deleteR2TelemetryObject(
-  objectKey: string,
+export function createR2TelemetryClient(
   env: Record<string, string | undefined> = process.env as Record<string, string | undefined>,
-): Promise<boolean> {
+): { client: S3Client; bucket: string } | null {
   const config = resolveR2TelemetryConfig(env);
-  if (!config) return false;
-
+  if (!config) return null;
   const client = new S3Client({
     region: "auto",
     endpoint: telemetryR2Endpoint(config.accountId),
@@ -118,14 +123,85 @@ export async function deleteR2TelemetryObject(
       secretAccessKey: config.secretAccessKey,
     },
   });
+  return { client, bucket: config.bucket };
+}
 
-  await client.send(
+export async function putR2TelemetryObject(input: {
+  objectKey: string;
+  body: Uint8Array | Buffer | string;
+  contentType: string;
+  env?: Record<string, string | undefined>;
+}): Promise<void> {
+  const resolved = createR2TelemetryClient(input.env);
+  if (!resolved) throw new Error("R2 telemetry is not configured.");
+  await resolved.client.send(
+    new PutObjectCommand({
+      Bucket: resolved.bucket,
+      Key: input.objectKey,
+      Body: input.body,
+      ContentType: input.contentType,
+    }),
+  );
+}
+
+export async function getR2TelemetryObjectBytes(
+  objectKey: string,
+  env: Record<string, string | undefined> = process.env as Record<string, string | undefined>,
+): Promise<Uint8Array | null> {
+  const resolved = createR2TelemetryClient(env);
+  if (!resolved) return null;
+  const out = await resolved.client.send(
+    new GetObjectCommand({ Bucket: resolved.bucket, Key: objectKey }),
+  );
+  if (!out.Body) return null;
+  return new Uint8Array(await out.Body.transformToByteArray());
+}
+
+export async function deleteR2TelemetryObject(
+  objectKey: string,
+  env: Record<string, string | undefined> = process.env as Record<string, string | undefined>,
+): Promise<boolean> {
+  const resolved = createR2TelemetryClient(env);
+  if (!resolved) return false;
+  await resolved.client.send(
     new DeleteObjectCommand({
-      Bucket: config.bucket,
+      Bucket: resolved.bucket,
       Key: objectKey,
     }),
   );
   return true;
+}
+
+export async function deleteR2TelemetryPrefix(
+  prefix: string,
+  env: Record<string, string | undefined> = process.env as Record<string, string | undefined>,
+): Promise<number> {
+  const resolved = createR2TelemetryClient(env);
+  if (!resolved) return 0;
+  let deleted = 0;
+  let token: string | undefined;
+  do {
+    const list = await resolved.client.send(
+      new ListObjectsV2Command({
+        Bucket: resolved.bucket,
+        Prefix: prefix,
+        ContinuationToken: token,
+        MaxKeys: 1000,
+      }),
+    );
+    const keys = (list.Contents ?? []).map((o) => o.Key).filter((k): k is string => Boolean(k));
+    if (keys.length > 0) {
+      await resolved.client.send(
+        new DeleteObjectsCommand({
+          Bucket: resolved.bucket,
+          Delete: { Objects: keys.map((Key) => ({ Key })) },
+        }),
+      );
+      deleted += keys.length;
+    }
+    token = list.IsTruncated ? list.NextContinuationToken : undefined;
+  } while (token);
+  return deleted;
 }
 
 export function artifactDownloadFilename(storagePath: string): string {

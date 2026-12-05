@@ -24,8 +24,22 @@ export const NEYORA_CHAT_TERMS_VERSION = "2026-12-05-beta";
 export const NEYORA_TRIAL_TERMS_VERSION = "2026-12-05-beta";
 /** Max erasure jobs processed per cron invocation. */
 export const NEYORA_ERASURE_CRON_BATCH_REQUESTS = 25;
-/** Raw chat batches are deleted after 18 months (R2 lifecycle rule on the lm/ prefix + this constant for jobs). */
-export const NEYORA_CHAT_RETENTION_DAYS = 548;
+/** Raw telemetry (DB rows and R2 objects) is purged after this many days once exported in a monthly package. */
+export const NEYORA_RAW_RETENTION_DAYS = 30;
+/** @deprecated Use NEYORA_RAW_RETENTION_DAYS. */
+export const NEYORA_CHAT_RETENTION_DAYS = NEYORA_RAW_RETENTION_DAYS;
+
+/** Export packages expire and are removed from R2 after this many days unless confirmed sooner. */
+export const NEYORA_EXPORT_PACKAGE_RETENTION_DAYS = 30;
+
+/** Target max uncompressed part size before splitting (export writes gzip; parts stay under this budget in memory). */
+export const NEYORA_EXPORT_MAX_PART_BYTES = 500 * 1024 * 1024;
+
+/** Submissions / DB rows processed per export cron invocation (resumable via build_state). */
+export const NEYORA_EXPORT_BUILD_BATCH_ROWS = 40;
+
+/** Admin-signed download URL lifetime. */
+export const NEYORA_EXPORT_DOWNLOAD_PRESIGN_SECONDS = 15 * 60;
 /** Erasure requests must be completed within this many days (GDPR art. 12(3): one month). */
 export const NEYORA_ERASURE_SLA_DAYS = 30;
 /** Max delete requests per user per UTC day. */
