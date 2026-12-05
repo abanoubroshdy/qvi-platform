@@ -80,7 +80,7 @@ export function AdminOverviewView() {
           <ul className="divide-y divide-border text-sm">
             {stats.licenses.map((row, index) => (
               <li key={`${row.product_code}-${row.status}-${index}`} className="flex justify-between gap-3 py-2">
-                <span>
+                <span className="min-w-0">
                   {row.product_name} ·{" "}
                   <span className="text-muted-foreground">{licenseStatusLabel(row.status, copy)}</span>
                 </span>
@@ -98,8 +98,11 @@ export function AdminOverviewView() {
         ) : (
           <ul className="divide-y divide-border text-sm">
             {stats.recent_signups.map((row, index) => (
-              <li key={`${row.created_at}-${index}`} className="flex justify-between gap-3 py-2">
-                <span>{row.email ?? ad.emDash}</span>
+              <li
+                key={`${row.created_at}-${index}`}
+                className="flex flex-col gap-1 py-2 sm:flex-row sm:justify-between sm:gap-3"
+              >
+                <span className="min-w-0 break-all">{row.email ?? ad.emDash}</span>
                 <span className="text-muted-foreground">{formatAdminDateTime(row.created_at, localeTag)}</span>
               </li>
             ))}

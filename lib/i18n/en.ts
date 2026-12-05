@@ -762,6 +762,19 @@ export const en = {
     selectedCount: "{count} selected",
     selectAllOnPage: "Select all on page",
     clearSelection: "Clear selection",
+    pwa: {
+      install: "Install app",
+      installing: "Installing…",
+      installed: "App installed",
+      close: "Close",
+      manualTitle: "Install QVI Admin",
+      manualAndroidTitle: "Android (Chrome)",
+      manualAndroidBody: "Chrome: Menu (⋮) → Install app, أو «تثبيت التطبيق».",
+      manualWindowsTitle: "Windows (Edge)",
+      manualWindowsBody: "Edge: Apps → Install this site as an app, أو Chrome: Install QVI Admin من شريط العنوان.",
+      manualNote:
+        "Use the same browser account you use to sign in. Admin pages always load fresh data from the network when you are online.",
+    },
     neyoraData: {
       title: "Neyora Data",
       lead: "Training telemetry, consent, client errors, and uploaded audio/MIDI.",

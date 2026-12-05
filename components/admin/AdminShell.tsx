@@ -6,6 +6,7 @@ import { Loader2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { cn } from "@/lib/utils";
+import { AdminInstallButton } from "./AdminInstallButton";
 import { useAdminGate } from "./useAdminGate";
 
 const NAV = [
@@ -46,11 +47,12 @@ export function AdminShell({ children }: AdminShellProps) {
   }
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 lg:flex-row lg:gap-10">
-      <aside className="shrink-0 lg:w-56">
-        <p className="mb-4 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          {ad.sidebarLabel}
-        </p>
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 overflow-x-hidden px-3 py-8 sm:px-4 sm:py-10 lg:flex-row lg:gap-10">
+      <aside className="min-w-0 shrink-0 lg:w-56">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{ad.sidebarLabel}</p>
+          <AdminInstallButton className="lg:hidden" />
+        </div>
         <nav className="flex flex-row flex-wrap gap-1 lg:flex-col" aria-label={ad.sidebarLabel}>
           {NAV.map((item) => {
             const active =
@@ -74,7 +76,12 @@ export function AdminShell({ children }: AdminShellProps) {
           })}
         </nav>
       </aside>
-      <div className="min-w-0 flex-1">{children}</div>
+      <div className="min-w-0 flex-1">
+        <div className="mb-4 hidden items-center justify-end lg:flex">
+          <AdminInstallButton />
+        </div>
+        {children}
+      </div>
     </div>
   );
 }

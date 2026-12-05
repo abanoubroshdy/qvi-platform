@@ -584,7 +584,7 @@ export function AdminUsersView() {
       <div className="grid gap-6 lg:grid-cols-2">
         <ul className="divide-y divide-border rounded-2xl border border-border bg-card">
           {users.map((user) => (
-            <li key={user.id} className="flex items-stretch gap-2 p-2">
+            <li key={user.id} className="flex flex-wrap items-stretch gap-2 p-2 sm:flex-nowrap">
               <label className="flex shrink-0 items-center px-2">
                 <input
                   type="checkbox"
