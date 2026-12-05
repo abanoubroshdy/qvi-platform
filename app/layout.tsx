@@ -89,10 +89,12 @@ export default function RootLayout({
   const pathname = headers().get("x-qvi-pathname") ?? "/";
   const locale = localeFromPath(pathname);
   const dir = locale === "ar" ? "rtl" : "ltr";
+  const isAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
 
   return (
     <html lang={locale} dir={dir} data-locale={locale} suppressHydrationWarning>
       <head>
+        {!isAdmin ? <link rel="manifest" href="/manifest.webmanifest" /> : null}
         <AdSenseHeadScript />
       </head>
       <body className="min-h-screen font-sans">

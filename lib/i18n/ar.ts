@@ -763,6 +763,19 @@ export const ar: Messages = {
     selectedCount: "{count} محدد",
     selectAllOnPage: "تحديد الكل في الصفحة",
     clearSelection: "إلغاء التحديد",
+    pwa: {
+      install: "تثبيت التطبيق",
+      installing: "جارٍ التثبيت…",
+      installed: "تم تثبيت التطبيق",
+      close: "إغلاق",
+      manualTitle: "تثبيت QVI Admin",
+      manualAndroidTitle: "أندرويد (Chrome)",
+      manualAndroidBody: "Chrome: القائمة (⋮) ← تثبيت التطبيق / Install app.",
+      manualWindowsTitle: "ويندوز (Edge)",
+      manualWindowsBody: "Edge: التطبيقات ← تثبيت هذا الموقع كتطبيق / Install this site as an app.",
+      manualNote:
+        "استخدم نفس المتصفح الذي تسجّل به الدخول. صفحات الإدارة تجلب البيانات من الشبكة مباشرة عند الاتصال.",
+    },
   },
   waitlist: {
     hint: "اترك بريدك وسنخبرك عندما تصبح الآلة جاهزة.",

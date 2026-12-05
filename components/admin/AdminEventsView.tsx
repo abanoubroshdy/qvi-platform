@@ -129,35 +129,55 @@ export function AdminEventsView() {
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden />
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-border bg-card">
-          <table className="w-full min-w-[640px] text-start text-xs">
-            <thead className="border-b border-border text-muted-foreground">
-              <tr>
-                <th className="p-3 font-medium">{ad.eventType}</th>
-                <th className="p-3 font-medium">{ad.successFilter}</th>
-                <th className="p-3 font-medium">{ad.licenseId}</th>
-                <th className="p-3 font-medium">{ad.when}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {events.map((row) => (
-                <tr key={row.id} className="border-b border-border/60">
-                  <td className="p-3 font-mono">{row.event_type}</td>
-                  <td className="p-3">{row.success ? ad.yes : ad.no}</td>
-                  <td className="p-3 font-mono text-muted-foreground">{row.license_id ?? ad.emDash}</td>
-                  <td className="p-3 text-muted-foreground">{formatAdminDateTime(row.created_at, localeTag)}</td>
-                </tr>
-              ))}
-              {events.length === 0 ? (
+        <>
+          <ul className="divide-y divide-border rounded-2xl border border-border bg-card md:hidden">
+            {events.map((row) => (
+              <li key={row.id} className="space-y-2 p-4 text-xs">
+                <p className="font-mono font-medium break-all">{row.event_type}</p>
+                <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-muted-foreground">
+                  <dt>{ad.successFilter}</dt>
+                  <dd>{row.success ? ad.yes : ad.no}</dd>
+                  <dt>{ad.licenseId}</dt>
+                  <dd className="break-all font-mono">{row.license_id ?? ad.emDash}</dd>
+                  <dt>{ad.when}</dt>
+                  <dd>{formatAdminDateTime(row.created_at, localeTag)}</dd>
+                </dl>
+              </li>
+            ))}
+            {events.length === 0 ? (
+              <li className="p-4 text-sm text-muted-foreground">{ad.noData}</li>
+            ) : null}
+          </ul>
+          <div className="hidden overflow-x-auto rounded-2xl border border-border bg-card md:block">
+            <table className="w-full text-start text-xs">
+              <thead className="border-b border-border text-muted-foreground">
                 <tr>
-                  <td colSpan={4} className="p-4 text-muted-foreground">
-                    {ad.noData}
-                  </td>
+                  <th className="p-3 font-medium">{ad.eventType}</th>
+                  <th className="p-3 font-medium">{ad.successFilter}</th>
+                  <th className="p-3 font-medium">{ad.licenseId}</th>
+                  <th className="p-3 font-medium">{ad.when}</th>
                 </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {events.map((row) => (
+                  <tr key={row.id} className="border-b border-border/60">
+                    <td className="p-3 font-mono">{row.event_type}</td>
+                    <td className="p-3">{row.success ? ad.yes : ad.no}</td>
+                    <td className="p-3 font-mono text-muted-foreground">{row.license_id ?? ad.emDash}</td>
+                    <td className="p-3 text-muted-foreground">{formatAdminDateTime(row.created_at, localeTag)}</td>
+                  </tr>
+                ))}
+                {events.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="p-4 text-muted-foreground">
+                      {ad.noData}
+                    </td>
+                  </tr>
+                ) : null}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       <div className="flex items-center justify-between gap-3 text-sm">

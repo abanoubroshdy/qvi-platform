@@ -138,7 +138,7 @@ export function AdminTrafficView() {
                   <tbody>
                     {traffic.topPages.map((row) => (
                       <tr key={row.label} className="border-t border-border/60">
-                        <td className="max-w-[14rem] truncate p-3 font-mono text-xs" title={row.label} dir="ltr">
+                        <td className="max-w-[12rem] break-all p-3 font-mono text-xs sm:max-w-[14rem] sm:truncate" title={row.label} dir="ltr">
                           {row.label}
                         </td>
                         <td className="p-3 text-end tabular-nums">{row.pageViews}</td>
