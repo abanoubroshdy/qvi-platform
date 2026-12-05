@@ -17,6 +17,7 @@ const NAV = [
   { href: "/admin/releases", exact: false },
   { href: "/admin/events", exact: false },
   { href: "/admin/traffic", exact: false },
+  { href: "/admin/neyora", exact: false },
 ] as const;
 
 type AdminShellProps = {

@@ -42,6 +42,37 @@ export async function presignR2GetUrl(
   return getSignedUrl(client, command, { expiresIn: expiresInSeconds });
 }
 
+export const TELEMETRY_DOWNLOAD_PRESIGN_SECONDS = 10 * 60;
+
+export async function presignR2TelemetryGetUrl(
+  objectKey: string,
+  expiresInSeconds = TELEMETRY_DOWNLOAD_PRESIGN_SECONDS,
+  env: Record<string, string | undefined> = process.env as Record<string, string | undefined>,
+  responseContentDisposition?: string,
+): Promise<string | null> {
+  const config = resolveR2TelemetryConfig(env);
+  if (!config) return null;
+
+  const client = new S3Client({
+    region: "auto",
+    endpoint: telemetryR2Endpoint(config.accountId),
+    credentials: {
+      accessKeyId: config.accessKeyId,
+      secretAccessKey: config.secretAccessKey,
+    },
+  });
+
+  const command = new GetObjectCommand({
+    Bucket: config.bucket,
+    Key: objectKey,
+    ...(responseContentDisposition
+      ? { ResponseContentDisposition: responseContentDisposition }
+      : {}),
+  });
+
+  return getSignedUrl(client, command, { expiresIn: expiresInSeconds });
+}
+
 export async function presignR2PutUrl(
   input: PresignR2PutInput,
 ): Promise<string | null> {
