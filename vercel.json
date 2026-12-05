@@ -3,6 +3,10 @@
     {
       "path": "/api/cron/neyora-telemetry-purge",
       "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/cron/neyora-monthly-export",
+      "schedule": "0 0 28 * *"
     }
   ]
 }
