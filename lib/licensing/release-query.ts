@@ -28,20 +28,27 @@ export async function fetchPublishedReleasesForChannel(
   productCode: string,
   channel: string,
 ): Promise<LicenseReleaseRow[]> {
-  const { data, error } = await client
-    .from("license_releases")
-    .select("*")
-    .eq("product_code", productCode)
-    .eq("channel", channel)
-    .eq("is_published", true)
-    .order("created_at", { ascending: false })
-    .limit(50);
+  const rows: LicenseReleaseRow[] = [];
+  const pageSize = 200;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await client
+      .from("license_releases")
+      .select("*")
+      .eq("product_code", productCode)
+      .eq("channel", channel)
+      .eq("is_published", true)
+      .order("created_at", { ascending: false })
+      .range(offset, offset + pageSize - 1);
 
-  if (error) {
-    console.error("[releases]", error);
-    return [];
+    if (error) {
+      console.error("[releases]", error);
+      return rows;
+    }
+    const batch = (data ?? []) as LicenseReleaseRow[];
+    rows.push(...batch);
+    if (batch.length < pageSize) break;
   }
-  return (data ?? []) as LicenseReleaseRow[];
+  return rows;
 }
 
 export async function fetchPublishedReleaseByVersion(

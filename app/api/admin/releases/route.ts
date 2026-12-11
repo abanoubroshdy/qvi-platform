@@ -102,7 +102,11 @@ export async function POST(request: Request) {
           : Number.isFinite(body.updateFileSize)
             ? Math.max(0, Math.trunc(body.updateFileSize))
             : null,
-      manifest_blob_sha256s: Array.isArray(body.manifestBlobSha256s) ? body.manifestBlobSha256s : [],
+      manifest_blob_sha256s: Array.isArray(body.manifestBlobSha256s)
+        ? body.manifestBlobSha256s
+            .map((h) => (typeof h === "string" ? h.trim().toLowerCase() : ""))
+            .filter((h) => /^[a-f0-9]{64}$/.test(h))
+        : [],
     })
     .select("*")
     .single();

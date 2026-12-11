@@ -30,14 +30,18 @@ export async function resolveArtifactDownload(
     const version = match[1]!;
     const isUpdate = input.id.trim().toLowerCase().startsWith("neyora-update-");
     const productCode = PRODUCT_CODES.neyoraPro;
-    const channel = "beta";
-    const release = await fetchPublishedReleaseByVersion(client, productCode, channel, version);
-    if (!release) {
-      const stable = await fetchPublishedReleaseByVersion(client, productCode, "stable", version);
-      if (!stable) return { ok: false, status: 404, error: "Release not found." };
-      return resolveStorageForRelease(stable, isUpdate, productCode, "stable");
+    const stable = await fetchPublishedReleaseByVersion(client, productCode, "stable", version);
+    const beta = await fetchPublishedReleaseByVersion(client, productCode, "beta", version);
+    if (isUpdate) {
+      const release = beta ?? stable;
+      if (!release) return { ok: false, status: 404, error: "Release not found." };
+      const channel = beta ? "beta" : "stable";
+      return resolveStorageForRelease(release, true, productCode, channel);
     }
-    return resolveStorageForRelease(release, isUpdate, productCode, channel);
+    const release = stable ?? beta;
+    if (!release) return { ok: false, status: 404, error: "Release not found." };
+    const channel = stable ? "stable" : "beta";
+    return resolveStorageForRelease(release, false, productCode, channel);
   }
 
   const { product, channel, version } = input;

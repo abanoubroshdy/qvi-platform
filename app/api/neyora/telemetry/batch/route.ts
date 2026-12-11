@@ -17,6 +17,7 @@ import {
 import { putR2TelemetryObject } from "@/lib/r2-presign";
 import { gzipSync } from "node:zlib";
 import { buildTrainingSubmissionKey } from "@/lib/neyora/telemetry/r2-config";
+import { hasConsentForModel, type ProfileTrainingConsent } from "@/lib/neyora/telemetry/validation";
 
 export const dynamic = "force-dynamic";
 
@@ -61,9 +62,13 @@ export async function POST(request: Request) {
     .eq("id", principal.licenseId)
     .maybeSingle();
 
+  const profileConsent = (profile ?? {}) as ProfileTrainingConsent;
+  const chatAllowed = hasConsentForModel(profileConsent, "lm");
+
   const chatLines: string[] = [];
   let acceptedCorrections = 0;
   let rejectedNoConsent = 0;
+  let rejectedChatNoConsent = 0;
 
   for (const lineText of parsed.batch.lines) {
     const schema = readSchemaVersion(lineText);
@@ -90,7 +95,11 @@ export async function POST(request: Request) {
       }
 
       let midiPayload: { notes?: unknown[] } | undefined = line.midi;
-      if (line.midi_included && !profileRow.correction_midi_consent) {
+      if (
+        line.midi_included &&
+        line.consent_basis === "paid_opt_in" &&
+        !profileRow.correction_midi_consent
+      ) {
         midiPayload = undefined;
         line = { ...line, midi: undefined, midi_included: false };
       }
@@ -135,6 +144,10 @@ export async function POST(request: Request) {
       schema === "chat_turn_label.v1" ||
       schema === null
     ) {
+      if (!chatAllowed) {
+        rejectedChatNoConsent += 1;
+        continue;
+      }
       chatLines.push(lineText);
     }
   }
@@ -177,6 +190,7 @@ export async function POST(request: Request) {
       lines: parsed.batch.rawLineCount,
       accepted_corrections: acceptedCorrections,
       rejected_no_consent: rejectedNoConsent,
+      rejected_chat_no_consent: rejectedChatNoConsent,
       chat_submission_id: submissionId,
     },
     200,

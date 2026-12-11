@@ -81,7 +81,11 @@ export async function PATCH(
           : null;
   }
   if (body.manifestBlobSha256s !== undefined) {
-    patch.manifest_blob_sha256s = Array.isArray(body.manifestBlobSha256s) ? body.manifestBlobSha256s : [];
+    patch.manifest_blob_sha256s = Array.isArray(body.manifestBlobSha256s)
+      ? body.manifestBlobSha256s
+          .map((h) => (typeof h === "string" ? h.trim().toLowerCase() : ""))
+          .filter((h) => /^[a-f0-9]{64}$/.test(h))
+      : [];
   }
 
   if (Object.keys(patch).length === 0) {

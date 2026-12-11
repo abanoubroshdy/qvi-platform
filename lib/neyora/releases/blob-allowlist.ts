@@ -30,7 +30,9 @@ async function loadAllowlist(client: SupabaseClient): Promise<Set<string>> {
     const list = (row as { manifest_blob_sha256s?: unknown }).manifest_blob_sha256s;
     if (!Array.isArray(list)) continue;
     for (const item of list) {
-      if (typeof item === "string" && /^[a-f0-9]{64}$/.test(item)) sha256s.add(item);
+      if (typeof item !== "string") continue;
+      const normalized = item.trim().toLowerCase();
+      if (/^[a-f0-9]{64}$/.test(normalized)) sha256s.add(normalized);
     }
   }
 
