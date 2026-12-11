@@ -41,18 +41,24 @@ export async function resolveArtifactDownload(
   }
 
   const { product, channel, version } = input;
-  let query = client
-    .from("license_releases")
-    .select("*")
-    .eq("product_code", product)
-    .eq("channel", channel)
-    .eq("is_published", true);
 
   if (version) {
-    query = query.eq("version", version);
-    const { data } = await query.maybeSingle();
-    if (!data) return { ok: false, status: 404, error: "Release not found." };
-    return resolveStorageForRelease(data as LicenseReleaseRow, false, product, channel);
+    const { data, error } = await client
+      .from("license_releases")
+      .select("*")
+      .eq("product_code", product)
+      .eq("channel", channel)
+      .eq("is_published", true)
+      .eq("version", version)
+      .order("created_at", { ascending: false })
+      .limit(1);
+    if (error) {
+      console.error("[releases]", error);
+      return { ok: false, status: 500, error: "Release lookup failed." };
+    }
+    const release = data?.[0] as LicenseReleaseRow | undefined;
+    if (!release) return { ok: false, status: 404, error: "Release not found." };
+    return resolveStorageForRelease(release, false, product, channel);
   }
 
   const published = await fetchPublishedReleasesForChannel(client, product, channel);

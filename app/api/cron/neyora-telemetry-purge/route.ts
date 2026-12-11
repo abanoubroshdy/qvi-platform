@@ -63,24 +63,38 @@ async function processErasureQueue(
         deletedCount += 1;
       }
 
-      const { data: correctionRows } = await client
-        .from("neyora_corrections")
-        .select("id, midi_r2_key")
-        .eq("account_id", req.user_id);
-      for (const row of correctionRows ?? []) {
-        const key = (row as { midi_r2_key?: string | null }).midi_r2_key?.trim();
-        if (key) {
+      const CORRECTION_ERASE_BATCH = 100;
+      for (;;) {
+        const { data: correctionRows, error: correctionListError } = await client
+          .from("neyora_corrections")
+          .select("id, midi_r2_key")
+          .eq("account_id", req.user_id)
+          .limit(CORRECTION_ERASE_BATCH);
+        if (correctionListError) throw new Error(correctionListError.message);
+        const batch = correctionRows ?? [];
+        if (batch.length === 0) break;
+
+        const idsToDelete: string[] = [];
+        for (const row of batch) {
+          const id = (row as { id: string }).id;
+          const key = (row as { midi_r2_key?: string | null }).midi_r2_key?.trim();
+          if (!key) {
+            idsToDelete.push(id);
+            continue;
+          }
           const removed = await deleteR2TelemetryObject(key);
-          if (!removed) throw new Error(`R2 delete failed for correction ${(row as { id: string }).id}`);
+          if (!removed) throw new Error(`R2 delete failed for correction ${id}`);
           deletedCount += 1;
+          idsToDelete.push(id);
         }
-      }
-      if ((correctionRows ?? []).length > 0) {
+
         const { error: corrDelError } = await client
           .from("neyora_corrections")
           .delete()
-          .eq("account_id", req.user_id);
+          .in("id", idsToDelete);
         if (corrDelError) throw new Error(corrDelError.message);
+
+        if (batch.length < CORRECTION_ERASE_BATCH) break;
       }
 
       if (rows.length > 0) {

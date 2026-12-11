@@ -7,7 +7,12 @@ export type ParsedTelemetryBatch = {
 
 export function parseGzipTelemetryBatch(
   body: Uint8Array,
-  limits: { maxBytes: number; maxLines: number; maxLineBytes: number },
+  limits: {
+    maxBytes: number;
+    maxUncompressedBytes: number;
+    maxLines: number;
+    maxLineBytes: number;
+  },
 ): { ok: true; batch: ParsedTelemetryBatch } | { ok: false; error: string } {
   if (body.byteLength > limits.maxBytes) {
     return { ok: false, error: "Batch exceeds size limit." };
@@ -15,9 +20,13 @@ export function parseGzipTelemetryBatch(
   let text: string;
   try {
     const isGzip = body[0] === 0x1f && body[1] === 0x8b;
-    text = isGzip
-      ? gunzipSync(Buffer.from(body)).toString("utf8")
-      : Buffer.from(body).toString("utf8");
+    const raw = isGzip
+      ? gunzipSync(Buffer.from(body), { maxOutputLength: limits.maxUncompressedBytes })
+      : Buffer.from(body);
+    if (raw.byteLength > limits.maxUncompressedBytes) {
+      return { ok: false, error: "Batch exceeds size limit." };
+    }
+    text = raw.toString("utf8");
   } catch {
     return { ok: false, error: "Invalid gzip payload." };
   }

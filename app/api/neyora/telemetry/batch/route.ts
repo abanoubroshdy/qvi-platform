@@ -6,6 +6,7 @@ import {
   TELEMETRY_BATCH_MAX_BYTES,
   TELEMETRY_BATCH_MAX_LINE_BYTES,
   TELEMETRY_BATCH_MAX_LINES,
+  TELEMETRY_BATCH_MAX_UNCOMPRESSED_BYTES,
 } from "@/lib/neyora/telemetry/constants";
 import { parseGzipTelemetryBatch, readSchemaVersion } from "@/lib/neyora/telemetry/batch-ingest";
 import {
@@ -38,6 +39,7 @@ export async function POST(request: Request) {
   const bodyBytes = new Uint8Array(await request.arrayBuffer());
   const parsed = parseGzipTelemetryBatch(bodyBytes, {
     maxBytes: TELEMETRY_BATCH_MAX_BYTES,
+    maxUncompressedBytes: TELEMETRY_BATCH_MAX_UNCOMPRESSED_BYTES,
     maxLines: TELEMETRY_BATCH_MAX_LINES,
     maxLineBytes: TELEMETRY_BATCH_MAX_LINE_BYTES,
   });

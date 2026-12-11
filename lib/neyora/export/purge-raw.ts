@@ -154,21 +154,30 @@ export async function purgeRawTelemetry(
       .limit(PURGE_BATCH);
     const batch = correctionRows ?? [];
     if (batch.length === 0) break;
+    const idsToDelete: string[] = [];
     for (const row of batch) {
+      const id = (row as { id: string }).id;
       const key = (row as { midi_r2_key?: string | null }).midi_r2_key?.trim();
-      if (key) {
-        try {
-          await deleteR2TelemetryObject(key);
-          r2ObjectsDeleted += 1;
-        } catch {
-          // continue
-        }
+      if (!key) {
+        idsToDelete.push(id);
+        continue;
+      }
+      try {
+        const removed = await deleteR2TelemetryObject(key);
+        if (!removed) continue;
+        r2ObjectsDeleted += 1;
+        idsToDelete.push(id);
+      } catch {
+        // retry next purge run
       }
     }
-    const ids = batch.map((r) => (r as { id: string }).id);
-    const { error } = await client.from("neyora_corrections").delete().in("id", ids);
+    if (idsToDelete.length === 0) {
+      if (batch.length < PURGE_BATCH) break;
+      continue;
+    }
+    const { error } = await client.from("neyora_corrections").delete().in("id", idsToDelete);
     if (error) throw new Error(error.message);
-    correctionsDeleted += ids.length;
+    correctionsDeleted += idsToDelete.length;
     if (batch.length < PURGE_BATCH) break;
   }
 

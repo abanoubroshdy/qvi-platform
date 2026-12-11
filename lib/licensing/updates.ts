@@ -76,11 +76,7 @@ export async function checkProductUpdate(
   const base = (siteUrl ?? resolveSiteUrl()).replace(/\/$/, "");
   const downloadUrl = `${base}/api/downloads/artifact?product=${encodeURIComponent(input.productCode)}&channel=${encodeURIComponent(channel)}&version=${encodeURIComponent(latest.version)}`;
 
-  const hasIncrementalPackage =
-    Boolean(latest.manifest_key?.trim()) ||
-    Boolean(latest.update_storage_path?.trim());
-
-  const manifestUrl = hasIncrementalPackage
+  const manifestUrl = Boolean(latest.manifest_key?.trim())
     ? `${base}/api/updates/manifest?product=neyora&channel=${encodeURIComponent(channel)}&target=${encodeURIComponent(latest.version)}`
     : undefined;
 

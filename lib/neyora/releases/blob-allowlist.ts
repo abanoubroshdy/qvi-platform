@@ -22,6 +22,7 @@ async function loadAllowlist(client: SupabaseClient): Promise<Set<string>> {
 
   if (error) {
     console.error("[blob-allowlist]", error);
+    throw error;
   }
 
   const sha256s = new Set<string>();
@@ -43,6 +44,10 @@ export async function isSha256InPublishedManifest(
 ): Promise<boolean> {
   const normalized = sha256.trim().toLowerCase();
   if (!/^[a-f0-9]{64}$/.test(normalized)) return false;
-  const allowlist = await loadAllowlist(client);
-  return allowlist.has(normalized);
+  try {
+    const allowlist = await loadAllowlist(client);
+    return allowlist.has(normalized);
+  } catch {
+    return false;
+  }
 }

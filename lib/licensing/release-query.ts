@@ -57,11 +57,12 @@ export async function fetchPublishedReleaseByVersion(
     .eq("channel", channel)
     .eq("is_published", true)
     .eq("version", version)
-    .maybeSingle();
+    .order("created_at", { ascending: false })
+    .limit(1);
 
   if (error) {
     console.error("[releases]", error);
     return null;
   }
-  return (data as LicenseReleaseRow | null) ?? null;
+  return (data?.[0] as LicenseReleaseRow | undefined) ?? null;
 }

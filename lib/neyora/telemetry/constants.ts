@@ -54,6 +54,8 @@ export const TELEMETRY_DAILY_UPLOAD_QUOTA = 100;
 export const TELEMETRY_BATCH_MAX_LINES = 50;
 export const TELEMETRY_BATCH_MAX_LINE_BYTES = 32 * 1024;
 export const TELEMETRY_BATCH_MAX_BYTES = 256 * 1024;
+export const TELEMETRY_BATCH_MAX_UNCOMPRESSED_BYTES =
+  TELEMETRY_BATCH_MAX_LINES * TELEMETRY_BATCH_MAX_LINE_BYTES;
 
 export const TELEMETRY_BATCH_CONTENT_TYPES = ["application/gzip", "application/x-gzip", "application/octet-stream"] as const;
 
