@@ -11,18 +11,35 @@ describe("sanitizeReleaseRow", () => {
       mandatory: true,
       min_os_version: "10.0.19041",
     };
-    expect(sanitizeReleaseRow(row)).toEqual({
+    expect(sanitizeReleaseRow(row as never)).toEqual({
       id: "1",
       version: "1.0",
       fileSize: 2048,
       mandatory: true,
       minOsVersion: "10.0.19041",
+      minFromVersion: undefined,
+      manifestKey: undefined,
+      updateSha256: undefined,
+      updateFileSize: undefined,
+      hasUpdatePackage: false,
+      hasManifest: false,
     });
   });
 
   it("sanitizes arrays", () => {
-    expect(sanitizeReleaseRows([{ id: "a", storage_path: "x" }])).toEqual([
-      { id: "a", fileSize: undefined, mandatory: false, minOsVersion: undefined },
+    expect(sanitizeReleaseRows([{ id: "a", storage_path: "x" }] as never)).toEqual([
+      {
+        id: "a",
+        fileSize: undefined,
+        mandatory: false,
+        minOsVersion: undefined,
+        minFromVersion: undefined,
+        manifestKey: undefined,
+        updateSha256: undefined,
+        updateFileSize: undefined,
+        hasUpdatePackage: false,
+        hasManifest: false,
+      },
     ]);
   });
 });

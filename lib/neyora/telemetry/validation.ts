@@ -79,6 +79,9 @@ export function validateTrainingUploadRequest(input: {
 export type ProfileTrainingConsent = {
   training_metadata_consent: boolean;
   training_audio_consent: boolean;
+  correction_midi_consent?: boolean | null;
+  full_session_audio_consent?: boolean | null;
+  trial_terms_version?: string | null;
   training_consent_version: string | null;
   training_consented_at: string | null;
   training_consent_updated_at: string | null;

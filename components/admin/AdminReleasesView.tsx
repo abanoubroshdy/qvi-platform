@@ -44,6 +44,12 @@ export function AdminReleasesView() {
     fileSize: "",
     mandatory: false,
     minOsVersion: "",
+    minFromVersion: "",
+    manifestKey: "",
+    updateStoragePath: "",
+    updateSha256: "",
+    updateFileSize: "",
+    manifestBlobSha256s: "",
   });
 
   async function loadReleases() {
@@ -79,6 +85,15 @@ export function AdminReleasesView() {
           fileSize: form.fileSize.trim() ? Number(form.fileSize) : null,
           mandatory: form.mandatory,
           minOsVersion: form.minOsVersion.trim() || null,
+          minFromVersion: form.minFromVersion.trim() || null,
+          manifestKey: form.manifestKey.trim() || null,
+          updateStoragePath: form.updateStoragePath.trim() || null,
+          updateSha256: form.updateSha256.trim() || null,
+          updateFileSize: form.updateFileSize.trim() ? Number(form.updateFileSize) : null,
+          manifestBlobSha256s: form.manifestBlobSha256s
+            .split(/[\s,]+/)
+            .map((s) => s.trim().toLowerCase())
+            .filter((s) => /^[a-f0-9]{64}$/.test(s)),
         }),
       });
       const body = await response.json();
@@ -95,6 +110,12 @@ export function AdminReleasesView() {
         releaseNotes: "",
         fileSize: "",
         minOsVersion: "",
+        minFromVersion: "",
+        manifestKey: "",
+        updateStoragePath: "",
+        updateSha256: "",
+        updateFileSize: "",
+        manifestBlobSha256s: "",
       }));
       await loadReleases();
     } finally {
@@ -204,6 +225,55 @@ export function AdminReleasesView() {
               onChange={(e) => setForm((c) => ({ ...c, minOsVersion: e.target.value }))}
               placeholder={la.releaseMinOsVersionPlaceholder}
               dir="ltr"
+            />
+          </div>
+          <div className="space-y-2 sm:col-span-2">
+            <Label>{la.releaseMinFromVersion}</Label>
+            <Input
+              value={form.minFromVersion}
+              onChange={(e) => setForm((c) => ({ ...c, minFromVersion: e.target.value }))}
+              dir="ltr"
+            />
+          </div>
+          <div className="space-y-2 sm:col-span-2">
+            <Label>{la.releaseManifestKey}</Label>
+            <Input
+              value={form.manifestKey}
+              onChange={(e) => setForm((c) => ({ ...c, manifestKey: e.target.value }))}
+              dir="ltr"
+            />
+          </div>
+          <div className="space-y-2 sm:col-span-2">
+            <Label>{la.releaseManifestBlobHashes}</Label>
+            <Input
+              value={form.manifestBlobSha256s}
+              onChange={(e) => setForm((c) => ({ ...c, manifestBlobSha256s: e.target.value }))}
+              dir="ltr"
+            />
+          </div>
+          <div className="space-y-2 sm:col-span-2">
+            <Label>{la.releaseUpdatePath}</Label>
+            <Input
+              value={form.updateStoragePath}
+              onChange={(e) => setForm((c) => ({ ...c, updateStoragePath: e.target.value }))}
+              dir="ltr"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>{la.releaseUpdateSha}</Label>
+            <Input
+              value={form.updateSha256}
+              onChange={(e) => setForm((c) => ({ ...c, updateSha256: e.target.value }))}
+              dir="ltr"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>{la.releaseUpdateFileSize}</Label>
+            <Input
+              type="number"
+              min={0}
+              value={form.updateFileSize}
+              onChange={(e) => setForm((c) => ({ ...c, updateFileSize: e.target.value }))}
             />
           </div>
           <div className="flex items-center gap-2 sm:col-span-2">

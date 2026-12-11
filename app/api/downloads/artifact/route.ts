@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 import { createServiceSupabaseClient } from "@/lib/supabase/service";
 import { loadLicenseByToken } from "@/lib/licensing/service";
 import { getRequestSupabaseSession } from "@/lib/supabase/request-session";
+import { resolveUpdateProductParam } from "@/lib/licensing/product-alias";
 import { isProductCode, PRODUCT_CODES } from "@/lib/licensing/products";
+import { resolveArtifactDownload } from "@/lib/downloads/artifact-resolve";
+import { authorizeCloudUpdatesBearer } from "@/lib/licensing/update-bearer";
 import { artifactDownloadFilename, presignR2GetUrl } from "@/lib/r2-presign";
 import { clientIp } from "@/lib/licensing/http";
 
@@ -68,47 +71,59 @@ async function authorizeDownload(
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const product = url.searchParams.get("product")?.trim() ?? "";
+  const artifactId = url.searchParams.get("id")?.trim() ?? "";
+  const productParam = url.searchParams.get("product")?.trim() ?? "";
   const channel = url.searchParams.get("channel")?.trim() ?? "stable";
   const version = url.searchParams.get("version")?.trim();
-
-  if (!isProductCode(product)) {
-    return NextResponse.json({ error: "Unknown product." }, { status: 400 });
-  }
 
   const client = createServiceSupabaseClient();
   if (!client) {
     return NextResponse.json({ error: "Downloads are not configured." }, { status: 503 });
   }
 
-  const authz = await authorizeDownload(request, product);
-  if (!authz) {
-    return NextResponse.json({ error: "Not authorized." }, { status: 403 });
+  const resolvedInput =
+    artifactId !== ""
+      ? ({ kind: "id", id: artifactId } as const)
+      : (() => {
+          const productCode = resolveUpdateProductParam(productParam) ?? (isProductCode(productParam) ? productParam : null);
+          if (!productCode) return null;
+          return { kind: "query" as const, product: productCode, channel, version };
+        })();
+
+  if (!resolvedInput) {
+    return NextResponse.json({ error: "Unknown product." }, { status: 400 });
   }
 
-  let query = client
-    .from("license_releases")
-    .select("*")
-    .eq("product_code", product)
-    .eq("channel", channel)
-    .eq("is_published", true)
-    .order("created_at", { ascending: false })
-    .limit(1);
+  const neyoraIdDownload = resolvedInput.kind === "id";
+  let authz: Awaited<ReturnType<typeof authorizeDownload>> | null = null;
+  const productForAuth =
+    resolvedInput.kind === "id" ? PRODUCT_CODES.neyoraPro : resolvedInput.product;
 
-  if (version) query = query.eq("version", version);
-
-  const { data: releases, error } = await query;
-  if (error) {
-    console.error("[releases]", error);
+  if (neyoraIdDownload) {
+    const bearerAuth = await authorizeCloudUpdatesBearer(client, request, PRODUCT_CODES.neyoraPro);
+    if (!bearerAuth.ok) {
+      return NextResponse.json({ error: bearerAuth.error }, { status: bearerAuth.status });
+    }
+    authz = await authorizeDownload(request, PRODUCT_CODES.neyoraPro);
+    if (!authz) {
+      return NextResponse.json({ error: "Not authorized." }, { status: 403 });
+    }
+  } else {
+    authz = await authorizeDownload(request, productForAuth);
+    if (!authz) {
+      return NextResponse.json({ error: "Not authorized." }, { status: 403 });
+    }
   }
-  const release = releases?.[0];
-  if (!release) {
-    return NextResponse.json({ error: "Release not found." }, { status: 404 });
+
+  const resolved = await resolveArtifactDownload(client, resolvedInput);
+  if (!resolved.ok) {
+    return NextResponse.json({ error: resolved.error }, { status: resolved.status });
   }
 
-  const filename = artifactDownloadFilename(release.storage_path);
+  const { release, storagePath } = resolved;
+  const filename = artifactDownloadFilename(storagePath);
   const disposition = `attachment; filename="${filename.replaceAll('"', "")}"`;
-  const signed = await presignR2GetUrl(release.storage_path, undefined, process.env, disposition);
+  const signed = await presignR2GetUrl(storagePath, undefined, process.env, disposition);
   if (!signed) {
     return NextResponse.json({ error: "Storage is not configured." }, { status: 503 });
   }
@@ -122,11 +137,14 @@ export async function GET(request: Request) {
     ip_address: clientIp(request),
     user_agent: request.headers.get("user-agent"),
     metadata: {
-      product,
-      channel,
+      product: resolved.productCode,
+      channel: resolved.channel,
       version: release.version,
+      artifact_id: artifactId || undefined,
     },
   });
 
-  return NextResponse.redirect(signed, 307);
+  const response = NextResponse.redirect(signed, neyoraIdDownload ? 302 : 307);
+  if (neyoraIdDownload) response.headers.set("Cache-Control", "no-store");
+  return response;
 }

@@ -33,6 +33,7 @@ function mockReleaseClient(release: Record<string, unknown> | null) {
         eq: () => chain,
         order: () => chain,
         limit: async () => ({ data: release ? [release] : [] }),
+        range: async () => ({ data: release ? [release] : [] }),
       };
       return chain;
     },

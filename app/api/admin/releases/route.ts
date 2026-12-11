@@ -3,6 +3,8 @@ import { jsonResponse } from "@/lib/licensing/http";
 import { requireSiteAdmin } from "@/lib/admin/guard";
 import { createServiceSupabaseClient } from "@/lib/supabase/service";
 import { isProductCode } from "@/lib/licensing/products";
+import { isValidReleaseVersion } from "@/lib/licensing/version";
+import { resetPublishedBlobAllowlistCache } from "@/lib/neyora/releases/blob-allowlist";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +45,12 @@ export async function POST(request: Request) {
     fileSize?: number | null;
     mandatory?: boolean;
     minOsVersion?: string | null;
+    minFromVersion?: string | null;
+    manifestKey?: string | null;
+    updateStoragePath?: string | null;
+    updateSha256?: string | null;
+    updateFileSize?: number | null;
+    manifestBlobSha256s?: string[] | null;
   };
   try {
     body = await request.json();
@@ -52,6 +60,11 @@ export async function POST(request: Request) {
 
   const productCode = body.productCode?.trim() ?? "";
   if (!isProductCode(productCode)) return jsonResponse({ error: "Invalid product." }, 400);
+
+  const version = body.version?.trim() ?? "";
+  if (!isValidReleaseVersion(version)) {
+    return jsonResponse({ error: "Invalid SemVer version." }, 400);
+  }
 
   const channel = body.channel?.trim() ?? "stable";
   if (!["evaluation", "stable", "beta"].includes(channel)) {
@@ -69,7 +82,7 @@ export async function POST(request: Request) {
     .from("license_releases")
     .insert({
       product_code: productCode,
-      version: body.version?.trim(),
+      version,
       channel,
       storage_path: body.storagePath?.trim(),
       sha256: body.sha256?.trim(),
@@ -79,10 +92,26 @@ export async function POST(request: Request) {
       file_size: fileSize,
       mandatory: body.mandatory ?? false,
       min_os_version: body.minOsVersion?.trim() || null,
+      min_from_version: body.minFromVersion?.trim() || null,
+      manifest_key: body.manifestKey?.trim() || null,
+      update_storage_path: body.updateStoragePath?.trim() || null,
+      update_sha256: body.updateSha256?.trim() || null,
+      update_file_size:
+        body.updateFileSize === null || body.updateFileSize === undefined
+          ? null
+          : Number.isFinite(body.updateFileSize)
+            ? Math.max(0, Math.trunc(body.updateFileSize))
+            : null,
+      manifest_blob_sha256s: Array.isArray(body.manifestBlobSha256s)
+        ? body.manifestBlobSha256s
+            .map((h) => (typeof h === "string" ? h.trim().toLowerCase() : ""))
+            .filter((h) => /^[a-f0-9]{64}$/.test(h))
+        : [],
     })
     .select("*")
     .single();
 
   if (error) return jsonResponse({ error: error.message }, 400);
+  resetPublishedBlobAllowlistCache();
   return jsonResponse({ release: sanitizeReleaseRow(data) });
 }

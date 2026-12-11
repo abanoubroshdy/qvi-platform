@@ -31,8 +31,10 @@ export type ExportManifest = {
 };
 
 export type ExportBuildState = {
-  phase: "ndjson" | "audio" | "manifest" | "done";
+  phase: "ndjson" | "corrections" | "audio" | "manifest" | "done";
   submission_offset: number;
+  correction_offset: number;
+  corrections_complete?: boolean;
   client_error_offset: number;
   open_parts: Record<string, { part_index: number; record_count: number; uncompressed_bytes: number }>;
   audio_keys: string[];

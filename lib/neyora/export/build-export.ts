@@ -41,6 +41,7 @@ function defaultBuildState(): ExportBuildState {
   return {
     phase: "ndjson",
     submission_offset: 0,
+    correction_offset: 0,
     client_error_offset: 0,
     open_parts: {},
     audio_keys: [],
@@ -164,6 +165,13 @@ export async function advanceExportBuild(
   const buildState: ExportBuildState = { ...defaultBuildState(), ...(pkg.build_state as ExportBuildState) };
   buildState.open_parts ??= {};
   buildState.audio_keys ??= [];
+  buildState.correction_offset ??= 0;
+  if (
+    !buildState.corrections_complete &&
+    (buildState.phase === "audio" || buildState.phase === "manifest")
+  ) {
+    buildState.phase = "corrections";
+  }
 
   manifest.exclusions.deletion_request_user_ids = excluded.size;
   const parts = manifest.parts;
@@ -250,6 +258,52 @@ export async function advanceExportBuild(
 
     buildState.submission_offset += batch.length;
     if (batch.length < NEYORA_EXPORT_BUILD_BATCH_ROWS) {
+      buildState.phase = "corrections";
+    }
+  }
+
+  if (buildState.phase === "corrections") {
+    const { data: corrections, error: correctionsError } = await client
+      .from("neyora_corrections")
+      .select(
+        "id, account_id, install_id, created_at, field, agent_value, user_value, bar_start, bar_end, request_text, context, consent_basis, license_mode, app_version, model_version, turn_id, midi_r2_key",
+      )
+      .gte("created_at", pkg.cutoff_from)
+      .lte("created_at", pkg.cutoff_to)
+      .order("created_at", { ascending: true })
+      .range(buildState.correction_offset, buildState.correction_offset + NEYORA_EXPORT_BUILD_BATCH_ROWS - 1);
+
+    if (correctionsError) {
+      throw new Error(correctionsError.message);
+    }
+
+    const correctionBatch = corrections ?? [];
+    for (const row of correctionBatch) {
+      const userId = (row as { account_id: string }).account_id;
+      if (excluded.has(userId)) continue;
+      const record = { ...(row as Record<string, unknown>) };
+      const midiKey = (row as { midi_r2_key?: string | null }).midi_r2_key?.trim();
+      if (midiKey) {
+        const midiBytes = await getR2TelemetryObjectBytes(midiKey);
+        if (midiBytes) {
+          try {
+            record.midi = JSON.parse(Buffer.from(midiBytes).toString("utf8")) as unknown;
+          } catch {
+            record.midi_unavailable = true;
+          }
+        } else {
+          record.midi_unavailable = true;
+        }
+      }
+      await writers.get("correction.v1").appendLine({
+        record_type: "correction.v1",
+        exported_at: new Date().toISOString(),
+        ...record,
+      });
+    }
+    buildState.correction_offset += correctionBatch.length;
+    if (correctionBatch.length < NEYORA_EXPORT_BUILD_BATCH_ROWS) {
+      buildState.corrections_complete = true;
       buildState.phase = "audio";
     }
   }
