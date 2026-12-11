@@ -171,10 +171,7 @@ export async function purgeRawTelemetry(
         // retry next purge run
       }
     }
-    if (idsToDelete.length === 0) {
-      if (batch.length < PURGE_BATCH) break;
-      continue;
-    }
+    if (idsToDelete.length === 0) break;
     const { error } = await client.from("neyora_corrections").delete().in("id", idsToDelete);
     if (error) throw new Error(error.message);
     correctionsDeleted += idsToDelete.length;

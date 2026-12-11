@@ -284,14 +284,18 @@ export async function advanceExportBuild(
       const record = { ...(row as Record<string, unknown>) };
       const midiKey = (row as { midi_r2_key?: string | null }).midi_r2_key?.trim();
       if (midiKey) {
-        const midiBytes = await getR2TelemetryObjectBytes(midiKey);
-        if (midiBytes) {
-          try {
-            record.midi = JSON.parse(Buffer.from(midiBytes).toString("utf8")) as unknown;
-          } catch {
+        try {
+          const midiBytes = await getR2TelemetryObjectBytes(midiKey);
+          if (midiBytes) {
+            try {
+              record.midi = JSON.parse(Buffer.from(midiBytes).toString("utf8")) as unknown;
+            } catch {
+              record.midi_unavailable = true;
+            }
+          } else {
             record.midi_unavailable = true;
           }
-        } else {
+        } catch {
           record.midi_unavailable = true;
         }
       }
