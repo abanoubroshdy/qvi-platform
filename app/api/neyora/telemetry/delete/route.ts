@@ -88,6 +88,8 @@ export async function POST(request: Request) {
       chat_data_consent: false,
       training_metadata_consent: false,
       training_audio_consent: false,
+      correction_midi_consent: false,
+      full_session_audio_consent: false,
       training_consent_updated_at: new Date().toISOString(),
     })
     .eq("id", principal.userId);

@@ -88,6 +88,7 @@ export async function purgeRawTelemetry(
 ): Promise<{
   purge_before: string;
   submissions_deleted: number;
+  corrections_deleted: number;
   client_errors_deleted: number;
   r2_objects_deleted: number;
 }> {
@@ -144,9 +145,37 @@ export async function purgeRawTelemetry(
     .lt("created_at", purgeIso);
   if (errDel) throw new Error(errDel.message);
 
+  let correctionsDeleted = 0;
+  for (;;) {
+    const { data: correctionRows } = await client
+      .from("neyora_corrections")
+      .select("id, midi_r2_key")
+      .lt("created_at", purgeIso)
+      .limit(PURGE_BATCH);
+    const batch = correctionRows ?? [];
+    if (batch.length === 0) break;
+    for (const row of batch) {
+      const key = (row as { midi_r2_key?: string | null }).midi_r2_key?.trim();
+      if (key) {
+        try {
+          await deleteR2TelemetryObject(key);
+          r2ObjectsDeleted += 1;
+        } catch {
+          // continue
+        }
+      }
+    }
+    const ids = batch.map((r) => (r as { id: string }).id);
+    const { error } = await client.from("neyora_corrections").delete().in("id", ids);
+    if (error) throw new Error(error.message);
+    correctionsDeleted += ids.length;
+    if (batch.length < PURGE_BATCH) break;
+  }
+
   return {
     purge_before: purgeIso,
     submissions_deleted: submissionsDeleted,
+    corrections_deleted: correctionsDeleted,
     client_errors_deleted: clientErrorsDeleted ?? 0,
     r2_objects_deleted: r2ObjectsDeleted,
   };

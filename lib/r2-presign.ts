@@ -11,6 +11,8 @@ import { r2Endpoint, resolveR2DownloadConfig } from "@/lib/qv1-download";
 import { resolveR2TelemetryConfig, r2Endpoint as telemetryR2Endpoint } from "@/lib/neyora/telemetry/r2-config";
 
 export const LICENSE_DOWNLOAD_PRESIGN_SECONDS = 60 * 60;
+/** Incremental model blob downloads (Range support). */
+export const NEYORA_BLOB_PRESIGN_SECONDS = 30 * 60;
 
 export type PresignR2PutInput = {
   objectKey: string;
@@ -202,6 +204,27 @@ export async function deleteR2TelemetryPrefix(
     token = list.IsTruncated ? list.NextContinuationToken : undefined;
   } while (token);
   return deleted;
+}
+
+export async function getR2DownloadObjectBytes(
+  objectKey: string,
+  env: Record<string, string | undefined> = process.env as Record<string, string | undefined>,
+): Promise<Uint8Array | null> {
+  const config = resolveR2DownloadConfig(env);
+  if (!config) return null;
+  const client = new S3Client({
+    region: "auto",
+    endpoint: r2Endpoint(config.accountId),
+    credentials: {
+      accessKeyId: config.accessKeyId,
+      secretAccessKey: config.secretAccessKey,
+    },
+  });
+  const out = await client.send(
+    new GetObjectCommand({ Bucket: config.bucket, Key: objectKey }),
+  );
+  if (!out.Body) return null;
+  return new Uint8Array(await out.Body.transformToByteArray());
 }
 
 export function artifactDownloadFilename(storagePath: string): string {

@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { formatAdminDateTime } from "@/lib/admin/format";
 import { cn } from "@/lib/utils";
 
-type TabId = "training" | "consent" | "errors" | "media" | "exports";
+type TabId = "training" | "consent" | "errors" | "media" | "exports" | "corrections";
 
 type TrainingRow = {
   id: string;
@@ -163,6 +163,12 @@ export function AdminNeyoraDataView() {
   const [exportActionId, setExportActionId] = useState<string | null>(null);
   const [exportLinks, setExportLinks] = useState<Record<string, ExportDownloadLinks>>({});
 
+  const [correctionsSummary, setCorrectionsSummary] = useState<{
+    total: number;
+    by_field: Record<string, number>;
+    top_pairs: { pair: string; count: number }[];
+  } | null>(null);
+
   const limit = 50;
 
   const loadTraining = useCallback(async () => {
@@ -233,6 +239,24 @@ export function AdminNeyoraDataView() {
     setExportRows(body.packages ?? []);
   }, []);
 
+  const loadCorrections = useCallback(async () => {
+    const response = await fetch("/api/admin/neyora/corrections", {
+      credentials: "include",
+      cache: "no-store",
+    });
+    if (!response.ok) return;
+    const body = (await response.json()) as {
+      total?: number;
+      by_field?: Record<string, number>;
+      top_pairs?: { pair: string; count: number }[];
+    };
+    setCorrectionsSummary({
+      total: body.total ?? 0,
+      by_field: body.by_field ?? {},
+      top_pairs: body.top_pairs ?? [],
+    });
+  }, []);
+
   const loadMedia = useCallback(async () => {
     const response = await fetch("/api/admin/neyora/media?limit=100&offset=0", {
       credentials: "include",
@@ -249,9 +273,10 @@ export function AdminNeyoraDataView() {
     else if (tab === "consent") await loadConsent();
     else if (tab === "errors") await loadErrors();
     else if (tab === "exports") await loadExports();
+    else if (tab === "corrections") await loadCorrections();
     else await loadMedia();
     setLoading(false);
-  }, [tab, loadTraining, loadConsent, loadErrors, loadExports, loadMedia]);
+  }, [tab, loadTraining, loadConsent, loadErrors, loadExports, loadCorrections, loadMedia]);
 
   useEffect(() => {
     void refresh();
@@ -323,6 +348,7 @@ export function AdminNeyoraDataView() {
     { id: "errors", label: nd.tabErrors },
     { id: "media", label: nd.tabMedia },
     { id: "exports", label: nd.tabExports },
+    { id: "corrections", label: nd.tabCorrections },
   ];
 
   return (
@@ -587,6 +613,43 @@ export function AdminNeyoraDataView() {
             onNext={() => setErrorOffset((o) => o + limit)}
             labels={{ prev: copy.adminDashboard.prevPage, next: copy.adminDashboard.nextPage }}
           />
+        </div>
+      ) : null}
+
+      {tab === "corrections" ? (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-muted-foreground">
+              {nd.correctionsTotal}: {correctionsSummary?.total ?? 0}
+            </p>
+            <Button type="button" variant="outline" size="sm" asChild>
+              <a href="/api/admin/neyora/corrections?export=jsonl" download>
+                {nd.correctionsExport}
+              </a>
+            </Button>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="rounded-2xl border border-border bg-card p-4">
+              <h2 className="text-sm font-semibold">{nd.correctionsByField}</h2>
+              <ul className="mt-2 space-y-1 text-sm">
+                {Object.entries(correctionsSummary?.by_field ?? {}).map(([field, count]) => (
+                  <li key={field}>
+                    {field}: {count}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="rounded-2xl border border-border bg-card p-4">
+              <h2 className="text-sm font-semibold">{nd.correctionsTopPairs}</h2>
+              <ul className="mt-2 space-y-1 text-sm font-mono">
+                {(correctionsSummary?.top_pairs ?? []).map((row) => (
+                  <li key={row.pair}>
+                    {row.pair} ({row.count})
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
         </div>
       ) : null}
 

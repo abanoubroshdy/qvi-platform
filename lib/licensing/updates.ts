@@ -1,7 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isProductCode, PRODUCT_CODES, type ProductCode } from "@/lib/licensing/products";
-import { isNewerVersion } from "@/lib/licensing/version";
-import type { UpdateCheckResponse } from "@/lib/licensing/types";
+import { fetchPublishedReleasesForChannel, pickLatestPublishedRelease } from "@/lib/licensing/release-query";
+import { isNewerVersion, isValidReleaseVersion } from "@/lib/licensing/version";
+import type { LicenseReleaseRow, UpdateCheckResponse } from "@/lib/licensing/types";
 import { resolveSiteUrl } from "@/lib/supabase/config";
 
 export type UpdateChannel = "evaluation" | "stable" | "beta";
@@ -55,21 +56,9 @@ export async function checkProductUpdate(
     return { updateAvailable: false, error: "Updates are not available for this license state." };
   }
 
-  const { data: releases, error } = await client
-    .from("license_releases")
-    .select("*")
-    .eq("product_code", input.productCode)
-    .eq("channel", channel)
-    .eq("is_published", true)
-    .order("created_at", { ascending: false })
-    .limit(1);
-
-  if (error) {
-    console.error("[releases]", error);
-  }
-
-  const latest = releases?.[0];
-  if (!latest) {
+  const published = await fetchPublishedReleasesForChannel(client, input.productCode, channel);
+  const latest = pickLatestPublishedRelease(published) as LicenseReleaseRow | null;
+  if (!latest || !isValidReleaseVersion(latest.version)) {
     return { updateAvailable: false, channel };
   }
 
@@ -87,12 +76,21 @@ export async function checkProductUpdate(
   const base = (siteUrl ?? resolveSiteUrl()).replace(/\/$/, "");
   const downloadUrl = `${base}/api/downloads/artifact?product=${encodeURIComponent(input.productCode)}&channel=${encodeURIComponent(channel)}&version=${encodeURIComponent(latest.version)}`;
 
+  const hasIncrementalPackage =
+    Boolean(latest.manifest_key?.trim()) ||
+    Boolean(latest.update_storage_path?.trim());
+
+  const manifestUrl = hasIncrementalPackage
+    ? `${base}/api/updates/manifest?product=neyora&channel=${encodeURIComponent(channel)}&target=${encodeURIComponent(latest.version)}`
+    : undefined;
+
   return {
     updateAvailable: true,
     latestVersion: latest.version,
     releaseNotes: latest.release_notes ?? undefined,
     sha256: latest.sha256,
     downloadUrl,
+    manifestUrl,
     channel,
     ...meta,
   };

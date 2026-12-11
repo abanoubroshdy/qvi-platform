@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareVersions, isNewerVersion } from "@/lib/licensing/version";
+import { compareVersions, isNewerVersion, isValidReleaseVersion } from "@/lib/licensing/version";
 
 describe("isNewerVersion", () => {
   it("compares dotted core versions", () => {
@@ -31,6 +31,16 @@ describe("isNewerVersion", () => {
   it("ignores build metadata after +", () => {
     expect(isNewerVersion("1.0.1+build.1", "1.0.0+build.99")).toBe(true);
     expect(compareVersions("1.0.0+foo", "1.0.0+bar")).toBe(0);
+  });
+
+  it("orders beta.10 after beta.9 on the same core", () => {
+    expect(isNewerVersion("0.0.1-beta.10", "0.0.1-beta.9")).toBe(true);
+    expect(isNewerVersion("0.0.2-beta", "0.0.1-beta.10")).toBe(true);
+  });
+
+  it("rejects four-part core versions", () => {
+    expect(isValidReleaseVersion("0.0.1.1")).toBe(false);
+    expect(isValidReleaseVersion("0.0.1-beta")).toBe(true);
   });
 
   it("covers the documented pre-release ordering chain", () => {

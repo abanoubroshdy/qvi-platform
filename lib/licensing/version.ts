@@ -71,3 +71,27 @@ export function compareVersions(latest: string, current: string): number {
 export function isNewerVersion(latest: string, current: string): boolean {
   return compareVersions(latest, current) > 0;
 }
+
+const RELEASE_VERSION_RE =
+  /^\d+\.\d+\.\d+(?:-(?:[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z.-]+)?$/;
+
+/** Rejects invalid publish versions (e.g. four-part cores like `0.0.1.1`). */
+export function isValidReleaseVersion(version: string): boolean {
+  const trimmed = version.trim();
+  if (!trimmed || !RELEASE_VERSION_RE.test(trimmed)) return false;
+  const withoutBuild = trimmed.split("+")[0] ?? trimmed;
+  const dashIdx = withoutBuild.indexOf("-");
+  const core = dashIdx === -1 ? withoutBuild : withoutBuild.slice(0, dashIdx);
+  const segments = core.split(".");
+  if (segments.length !== 3) return false;
+  return segments.every((seg) => /^\d+$/.test(seg));
+}
+
+export function maxSemverVersion(versions: string[]): string | null {
+  let best: string | null = null;
+  for (const v of versions) {
+    if (!isValidReleaseVersion(v)) continue;
+    if (best === null || compareVersions(v, best) > 0) best = v;
+  }
+  return best;
+}

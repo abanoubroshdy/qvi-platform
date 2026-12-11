@@ -22,6 +22,8 @@ export const TELEMETRY_PRESIGN_SECONDS = 10 * 60;
 /** Agent-chat data (chat_turn.v1, gzip JSONL batches under model_target "lm"). */
 export const NEYORA_CHAT_TERMS_VERSION = "2026-12-05-beta";
 export const NEYORA_TRIAL_TERMS_VERSION = "2026-12-05-beta";
+/** Trial terms required for correction.v1 under trial_condition consent. */
+export const NEYORA_TRIAL_TERMS_ALL_DATA_V1 = "2026-12-05-all-data-v1";
 /** Max erasure jobs processed per cron invocation. */
 export const NEYORA_ERASURE_CRON_BATCH_REQUESTS = 25;
 /** Raw telemetry (DB rows and R2 objects) is purged after this many days once exported in a monthly package. */
@@ -47,6 +49,13 @@ export const TELEMETRY_DAILY_DELETE_QUOTA = 5;
 
 /** Max upload-url requests per user per UTC day. */
 export const TELEMETRY_DAILY_UPLOAD_QUOTA = 100;
+
+/** Gzip JSONL telemetry batch POST limits. */
+export const TELEMETRY_BATCH_MAX_LINES = 50;
+export const TELEMETRY_BATCH_MAX_LINE_BYTES = 32 * 1024;
+export const TELEMETRY_BATCH_MAX_BYTES = 256 * 1024;
+
+export const TELEMETRY_BATCH_CONTENT_TYPES = ["application/gzip", "application/x-gzip", "application/octet-stream"] as const;
 
 export const EXTENSION_BY_CONTENT_TYPE: Record<string, string> = {
   "application/json": "json",
