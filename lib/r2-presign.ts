@@ -146,17 +146,34 @@ export async function putR2TelemetryObject(input: {
   );
 }
 
+function isR2ObjectNotFoundError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const e = err as { name?: string; Code?: string; $metadata?: { httpStatusCode?: number } };
+  return (
+    e.name === "NoSuchKey" ||
+    e.name === "NotFound" ||
+    e.Code === "NoSuchKey" ||
+    e.Code === "NotFound" ||
+    e.$metadata?.httpStatusCode === 404
+  );
+}
+
 export async function getR2TelemetryObjectBytes(
   objectKey: string,
   env: Record<string, string | undefined> = process.env as Record<string, string | undefined>,
 ): Promise<Uint8Array | null> {
   const resolved = createR2TelemetryClient(env);
-  if (!resolved) return null;
-  const out = await resolved.client.send(
-    new GetObjectCommand({ Bucket: resolved.bucket, Key: objectKey }),
-  );
-  if (!out.Body) return null;
-  return new Uint8Array(await out.Body.transformToByteArray());
+  if (!resolved) throw new Error("R2 telemetry is not configured.");
+  try {
+    const out = await resolved.client.send(
+      new GetObjectCommand({ Bucket: resolved.bucket, Key: objectKey }),
+    );
+    if (!out.Body) return null;
+    return new Uint8Array(await out.Body.transformToByteArray());
+  } catch (err) {
+    if (isR2ObjectNotFoundError(err)) return null;
+    throw err;
+  }
 }
 
 export async function deleteR2TelemetryObject(
