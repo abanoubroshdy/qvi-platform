@@ -13,6 +13,7 @@ export async function countDailyTelemetryUploads(client: SupabaseClient, userId:
     .from("neyora_training_submissions")
     .select("id", { count: "exact", head: true })
     .eq("user_id", userId)
+    .eq("status", "completed")
     .gte("created_at", since);
 
   if (error) return TELEMETRY_DAILY_UPLOAD_QUOTA;
