@@ -8,7 +8,26 @@ import {
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { r2Endpoint, resolveR2DownloadConfig } from "@/lib/qv1-download";
-import { resolveR2TelemetryConfig, r2Endpoint as telemetryR2Endpoint } from "@/lib/neyora/telemetry/r2-config";
+import {
+  type R2TelemetryConfig,
+  resolveR2TelemetryConfig,
+  r2Endpoint as telemetryR2Endpoint,
+} from "@/lib/neyora/telemetry/r2-config";
+
+/** Avoid empty-body CRC32 checksum query params on presigned PutObject URLs (AWS SDK v3 default). */
+function newTelemetryS3Client(
+  config: Pick<R2TelemetryConfig, "accountId" | "accessKeyId" | "secretAccessKey">,
+): S3Client {
+  return new S3Client({
+    region: "auto",
+    endpoint: telemetryR2Endpoint(config.accountId),
+    credentials: {
+      accessKeyId: config.accessKeyId,
+      secretAccessKey: config.secretAccessKey,
+    },
+    requestChecksumCalculation: "WHEN_REQUIRED",
+  });
+}
 
 export const LICENSE_DOWNLOAD_PRESIGN_SECONDS = 60 * 60;
 /** Incremental model blob downloads (Range support). */
@@ -90,14 +109,7 @@ export async function presignR2PutUrl(
   if (!config) return null;
 
   const expiresInSeconds = input.expiresInSeconds ?? 10 * 60;
-  const client = new S3Client({
-    region: "auto",
-    endpoint: telemetryR2Endpoint(config.accountId),
-    credentials: {
-      accessKeyId: config.accessKeyId,
-      secretAccessKey: config.secretAccessKey,
-    },
-  });
+  const client = newTelemetryS3Client(config);
 
   const command = new PutObjectCommand({
     Bucket: config.bucket,
@@ -117,14 +129,7 @@ export function createR2TelemetryClient(
 ): { client: S3Client; bucket: string } | null {
   const config = resolveR2TelemetryConfig(env);
   if (!config) return null;
-  const client = new S3Client({
-    region: "auto",
-    endpoint: telemetryR2Endpoint(config.accountId),
-    credentials: {
-      accessKeyId: config.accessKeyId,
-      secretAccessKey: config.secretAccessKey,
-    },
-  });
+  const client = newTelemetryS3Client(config);
   return { client, bucket: config.bucket };
 }
 
