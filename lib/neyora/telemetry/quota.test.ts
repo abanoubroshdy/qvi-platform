@@ -5,7 +5,9 @@ import {
   countDailyTelemetryUploads,
   isWithinDailyQuota,
   PENDING_RESERVATION_SECONDS,
+  queryDailyTelemetryUploads,
   startOfUtcDayIso,
+  utcDayBounds,
 } from "@/lib/neyora/telemetry/quota";
 
 type EqCall = [column: string, value: unknown];
@@ -19,11 +21,13 @@ function mockSubmissionsCountClient(options: {
   getGteSince: () => string | null;
   getOrFilter: () => string | null;
   getNeqCalls: () => EqCall[];
+  getLtUntil: () => string | null;
 } {
   const eqCalls: EqCall[] = [];
   const neqCalls: EqCall[] = [];
   let gteSince: string | null = null;
   let orFilter: string | null = null;
+  let ltUntil: string | null = null;
 
   const chain = {
     select: () => chain,
@@ -41,6 +45,10 @@ function mockSubmissionsCountClient(options: {
     },
     gte: (column: string, since: string) => {
       if (column === "created_at") gteSince = since;
+      return chain;
+    },
+    lt: (column: string, until: string) => {
+      if (column === "created_at") ltUntil = until;
       return Promise.resolve({
         count: options.count ?? 0,
         error: options.error ?? null,
@@ -63,6 +71,7 @@ function mockSubmissionsCountClient(options: {
     getGteSince: () => gteSince,
     getOrFilter: () => orFilter,
     getNeqCalls: () => neqCalls,
+    getLtUntil: () => ltUntil,
   };
 }
 
@@ -113,6 +122,27 @@ describe("countDailyTelemetryUploads", () => {
     expect(getNeqCalls()).toEqual([["id", "sub-1"]]);
   });
 
+  it("counts the UTC day of dayOf, bounded at both ends", async () => {
+    const { client, getGteSince, getLtUntil } = mockSubmissionsCountClient({ count: 0 });
+
+    await countDailyTelemetryUploads(client, "user-abc", {
+      includePending: false,
+      dayOf: new Date("2026-12-18T23:59:00.000Z"),
+    });
+
+    expect(getGteSince()).toBe("2026-12-18T00:00:00.000Z");
+    expect(getLtUntil()).toBe("2026-12-19T00:00:00.000Z");
+  });
+
+  it("reports a failed query as null instead of a quota breach", async () => {
+    const { client } = mockSubmissionsCountClient({
+      count: null,
+      error: { message: "db down" },
+    });
+
+    await expect(queryDailyTelemetryUploads(client, "user-abc")).resolves.toBeNull();
+  });
+
   it("fail-closes to quota ceiling when the count query errors", async () => {
     const { client } = mockSubmissionsCountClient({
       count: null,
@@ -122,6 +152,15 @@ describe("countDailyTelemetryUploads", () => {
     const count = await countDailyTelemetryUploads(client, "user-abc");
 
     expect(count).toBe(TELEMETRY_DAILY_UPLOAD_QUOTA);
+  });
+});
+
+describe("utcDayBounds", () => {
+  it("returns midnight to midnight in UTC", () => {
+    expect(utcDayBounds(new Date("2026-12-19T01:30:00.000Z"))).toEqual({
+      start: "2026-12-19T00:00:00.000Z",
+      end: "2026-12-20T00:00:00.000Z",
+    });
   });
 });
 
