@@ -2,6 +2,7 @@ import { createServiceSupabaseClient } from "@/lib/supabase/service";
 import { checkLicenseRateLimit, rateLimitKey } from "@/lib/licensing/rate-limit";
 import { clientIp, jsonResponse } from "@/lib/licensing/http";
 import { resolveNeyoraTelemetryPrincipal } from "@/lib/neyora/telemetry/auth";
+import { isWithinDailyQuota, queryDailyTelemetryUploads } from "@/lib/neyora/telemetry/quota";
 
 export const dynamic = "force-dynamic";
 
@@ -70,7 +71,7 @@ export async function POST(request: Request) {
 
   const { data: submission, error: loadError } = await client
     .from("neyora_training_submissions")
-    .select("id, user_id, status, size_bytes")
+    .select("id, user_id, status, size_bytes, created_at")
     .eq("id", submissionId)
     .maybeSingle();
 
@@ -97,6 +98,27 @@ export async function POST(request: Request) {
     );
   }
 
+  // Recheck the daily limit at completion time, counting only uploads already accepted on the
+  // submission's own UTC day. This catches delayed, retried or concurrent completions that got URLs
+  // before the limit was hit, including ones completed after midnight.
+  const completedThatDay = await queryDailyTelemetryUploads(client, principal.userId, {
+    includePending: false,
+    excludeSubmissionId: submissionId,
+    dayOf: submission.created_at ? new Date(submission.created_at) : undefined,
+  });
+  if (completedThatDay === null) {
+    // A failed count is not a quota breach: leave the row pending so the client can retry.
+    return jsonResponse({ error: "Could not check the daily quota.", errorCode: "server_error" }, 503);
+  }
+  if (!isWithinDailyQuota(completedThatDay)) {
+    await client
+      .from("neyora_training_submissions")
+      .update({ status: "rejected" })
+      .eq("id", submissionId)
+      .eq("status", "pending");
+    return jsonResponse({ error: "Daily upload quota exceeded.", errorCode: "daily_quota_exceeded" }, 429);
+  }
+
   const completedAt = new Date().toISOString();
 
   const { data: updated, error: updateError } = await client
@@ -112,11 +134,17 @@ export async function POST(request: Request) {
     })
     .eq("id", submissionId)
     .eq("user_id", principal.userId)
+    // Only a row that is still pending can complete, so a concurrent rejection or completion wins.
+    .eq("status", "pending")
     .select("id, status, completed_at")
-    .single();
+    .maybeSingle();
 
-  if (updateError || !updated) {
+  if (updateError) {
     return jsonResponse({ error: "Could not complete submission.", errorCode: "server_error" }, 500);
+  }
+
+  if (!updated) {
+    return jsonResponse({ error: "Submission is not pending.", errorCode: "invalid_state" }, 409);
   }
 
   return jsonResponse(
