@@ -2,6 +2,7 @@ import { createServiceSupabaseClient } from "@/lib/supabase/service";
 import { checkLicenseRateLimit, rateLimitKey } from "@/lib/licensing/rate-limit";
 import { clientIp, jsonResponse } from "@/lib/licensing/http";
 import { resolveNeyoraTelemetryPrincipal } from "@/lib/neyora/telemetry/auth";
+import { countDailyTelemetryUploads, isWithinDailyQuota } from "@/lib/neyora/telemetry/quota";
 
 export const dynamic = "force-dynamic";
 
@@ -95,6 +96,21 @@ export async function POST(request: Request) {
       { error: "size_bytes does not match the declared upload size.", errorCode: "size_mismatch" },
       400,
     );
+  }
+
+  // Recheck the daily limit at completion time, counting only uploads already accepted today.
+  // This catches delayed, retried or concurrent completions that got URLs before the limit was hit.
+  const completedToday = await countDailyTelemetryUploads(client, principal.userId, {
+    includePending: false,
+    excludeSubmissionId: submissionId,
+  });
+  if (!isWithinDailyQuota(completedToday)) {
+    await client
+      .from("neyora_training_submissions")
+      .update({ status: "rejected" })
+      .eq("id", submissionId)
+      .eq("status", "pending");
+    return jsonResponse({ error: "Daily upload quota exceeded.", errorCode: "daily_quota_exceeded" }, 429);
   }
 
   const completedAt = new Date().toISOString();
